@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0A0A0A">
+  <title>Pomodoro &amp; Ambient Soundboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <svg class="icon icon-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="13" r="8"></circle>
+          <path d="M12 9v4l2.5 1.5"></path>
+          <path d="M9 2h6"></path>
+          <path d="M12 2v3"></path>
+        </svg>
+        <span class="brand-title">DeepWork</span>
+      </div>
+      <div class="stats-bar" aria-label="Focus statistics">
+        <div class="stat-pill" title="Completed Focus Sessions">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span id="stat-sessions">0</span>
+        </div>
+        <div class="stat-pill" title="Daily Streak">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+          </svg>
+          <span id="stat-streak">0d</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Pomodoro Timer Card -->
+      <section class="card timer-card" aria-label="Pomodoro Timer">
+        <div class="preset-tabs" role="tablist" aria-label="Timer modes">
+          <button type="button" class="tab-btn active" data-mode="focus" data-minutes="25" role="tab" aria-selected="true">Focus</button>
+          <button type="button" class="tab-btn" data-mode="short" data-minutes="5" role="tab" aria-selected="false">Short</button>
+          <button type="button" class="tab-btn" data-mode="long" data-minutes="15" role="tab" aria-selected="false">Long</button>
+          <button type="button" class="tab-btn" data-mode="custom" data-minutes="45" role="tab" aria-selected="false">Custom</button>
+        </div>
+
+        <div class="custom-duration-row hidden" id="custom-row">
+          <label for="custom-minutes" class="custom-label">Minutes (1-180)</label>
+          <div class="custom-input-group">
+            <input type="number" id="custom-minutes" min="1" max="180" value="45" inputmode="numeric">
+            <button type="button" class="btn btn-secondary btn-sm" id="apply-custom-btn">Set</button>
+          </div>
+        </div>
+
+        <div class="timer-ring-wrap">
+          <svg class="timer-ring" viewBox="0 0 220 220" aria-hidden="true">
+            <circle class="ring-track" cx="110" cy="110" r="98"></circle>
+            <circle class="ring-progress" id="ring-progress" cx="110" cy="110" r="98"></circle>
+          </svg>
+          <div class="timer-display-inner">
+            <div class="timer-phase-label" id="timer-phase-label">FOCUS</div>
+            <div class="timer-time" id="timer-display" aria-live="off">25:00</div>
+          </div>
+        </div>
+
+        <div class="timer-controls">
+          <button type="button" class="btn btn-primary btn-lg" id="start-pause-btn">
+            <svg class="icon" id="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <svg class="icon hidden" id="icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+            <span id="start-pause-label">Start</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-icon" id="reset-btn" aria-label="Reset timer" title="Reset">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Ambient Soundboard Card -->
+      <section class="card soundboard-card" aria-label="Ambient Soundboard">
+        <div class="card-header">
+          <h2 class="card-title">Ambient Soundboard</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="master-mute-btn" aria-pressed="false">
+            <svg class="icon icon-sm" id="icon-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg class="icon icon-sm hidden" id="icon-vol-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <span id="master-mute-label">Mute</span>
+          </button>
+        </div>
+
+        <div class="sound-channels">
+          <!-- Brown Noise -->
+          <div class="sound-row" data-sound="brown">
+            <button type="button" class="sound-toggle" data-toggle="brown" aria-pressed="false">
+              <span class="sound-dot"></span>
+              <span class="sound-name">Brown Noise</span>
+            </button>
+            <input type="range" class="sound-slider" data-slider="brown" min="0" max="100" value="55" aria-label="Brown Noise volume">
+            <span class="sound-val" data-val="brown">55%</span>
+          </div>
+
+          <!-- Pink Noise -->
+          <div class="sound-row" data-sound="pink">
+            <button type="button" class="sound-toggle" data-toggle="pink" aria-pressed="false">
+              <span class="sound-dot"></span>
+              <span class="sound-name">Pink Noise</span>
+            </button>
+            <input type="range" class="sound-slider" data-slider="pink" min="0" max="100" value="40" aria-label="Pink Noise volume">
+            <span class="sound-val" data-val="pink">40%</span>
+          </div>
+
+          <!-- Rain -->
+          <div class="sound-row" data-sound="rain">
+            <button type="button" class="sound-toggle" data-toggle="rain" aria-pressed="false">
+              <span class="sound-dot"></span>
+              <span class="sound-name">Rain</span>
+            </button>
+            <input type="range" class="sound-slider" data-slider="rain" min="0" max="100" value="45" aria-label="Rain volume">
+            <span class="sound-val" data-val="rain">45%</span>
+          </div>
+
+          <!-- Lo-Fi Drone -->
+          <div class="sound-row" data-sound="drone">
+            <button type="button" class="sound-toggle" data-toggle="drone" aria-pressed="false">
+              <span class="sound-dot"></span>
+              <span class="sound-name">Lo-Fi Drone</span>
+            </button>
+            <input type="range" class="sound-slider" data-slider="drone" min="0" max="100" value="35" aria-label="Lo-Fi Drone volume">
+            <span class="sound-val" data-val="drone">35%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Session Task List Card -->
+      <section class="card tasks-card" aria-label="Session Tasks">
+        <div class="card-header">
+          <h2 class="card-title">Session Tasks</h2>
+          <span class="task-count" id="task-count">0 done</span>
+        </div>
+
+        <form class="task-form" id="task-form">
+          <input type="text" id="task-input" class="task-input" placeholder="Add a focus task..." maxlength="120" autocomplete="off">
+          <button type="submit" class="btn btn-secondary btn-sm" aria-label="Add task">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Add</span>
+          </button>
+        </form>
+
+        <ul class="task-list" id="task-list"></ul>
+        <p class="task-empty" id="task-empty">No tasks yet. Add one to lock in your session.</p>
+      </section>
+    </main>
+  </div>
+
+  <script defer src="app.js"></script>
+</body>
+</html>
