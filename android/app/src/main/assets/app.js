@@ -2,7 +2,7 @@
   'use strict';
 
   var STORAGE_KEY = 'pomodoro_soundboard_v1';
-  var RING_CIRCUMFERENCE = 2 * Math.PI * 98; // 615.75
+  var DONUT_CIRCUMFERENCE = 2 * Math.PI * 72; // 452.39
 
   function pad2(n) {
     return n < 10 ? '0' + n : '' + n;
@@ -21,18 +21,11 @@
   function loadState() {
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        return JSON.parse(raw);
-      }
+      if (raw) return JSON.parse(raw);
     } catch (e) {
-      // Ignore storage errors in restricted WebViews
+      // Ignore storage errors
     }
-    return {
-      sessions: 0,
-      streak: 0,
-      lastFocusDate: null,
-      tasks: []
-    };
+    return { sessions: 0, streak: 0, lastFocusDate: null, tasks: [] };
   }
 
   function saveState(state) {
@@ -46,6 +39,43 @@
   var persisted = loadState();
 
   // =========================================================================
+  // Bottom Navigation & View Switching
+  // =========================================================================
+  var navBtns = document.querySelectorAll('.nav-btn');
+  var views = document.querySelectorAll('.view');
+  var goSoundsBanner = document.getElementById('go-sounds-banner');
+
+  function switchView(viewId) {
+    for (var i = 0; i < views.length; i++) {
+      if (views[i].id === viewId) {
+        views[i].classList.add('active');
+      } else {
+        views[i].classList.remove('active');
+      }
+    }
+    for (var j = 0; j < navBtns.length; j++) {
+      var target = navBtns[j].getAttribute('data-view');
+      if (target === viewId) {
+        navBtns[j].classList.add('active');
+        navBtns[j].setAttribute('aria-current', 'page');
+      } else {
+        navBtns[j].classList.remove('active');
+        navBtns[j].removeAttribute('aria-current');
+      }
+    }
+  }
+
+  for (var n = 0; n < navBtns.length; n++) {
+    navBtns[n].addEventListener('click', function () {
+      switchView(this.getAttribute('data-view'));
+    });
+  }
+
+  goSoundsBanner.addEventListener('click', function () {
+    switchView('view-sounds');
+  });
+
+  // =========================================================================
   // Audio Engine (Zero External Files, Web Audio API + webkitAudioContext)
   // =========================================================================
   var AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -54,16 +84,14 @@
   var isMuted = false;
 
   var soundDefs = {
-    brown: { active: false, volume: 0.55, node: null, gain: null },
-    pink: { active: false, volume: 0.40, node: null, gain: null },
-    rain: { active: false, volume: 0.45, node: null, gain: null },
-    drone: { active: false, volume: 0.35, node: null, gain: null }
+    brown: { label: 'Brown Noise', active: false, volume: 0.55, node: null, gain: null },
+    pink: { label: 'Pink Noise', active: false, volume: 0.40, node: null, gain: null },
+    rain: { label: 'Rain', active: false, volume: 0.45, node: null, gain: null },
+    drone: { label: 'Lo-Fi Drone', active: false, volume: 0.35, node: null, gain: null }
   };
 
   function ensureAudio() {
-    if (!AudioCtx) {
-      return null;
-    }
+    if (!AudioCtx) return null;
     if (!audioCtx) {
       audioCtx = new AudioCtx();
       masterGain = audioCtx.createGain();
@@ -104,7 +132,6 @@
         b6 = w * 0.115926;
       }
     } else {
-      // Rain: white noise base (filtered in graph)
       for (i = 0; i < bufferSize; i++) {
         output[i] = (Math.random() * 2 - 1) * 0.5;
       }
@@ -115,7 +142,6 @@
   function startSoundChannel(name) {
     var ctx = ensureAudio();
     if (!ctx) return;
-
     var ch = soundDefs[name];
     if (ch.node) return;
 
@@ -166,7 +192,7 @@
         }
       };
     } else if (name === 'drone') {
-      var freqs = [110, 164.81, 220]; // A2, E3, A3 warm fifth drone
+      var freqs = [110, 164.81, 220];
       var oscs = [];
       var droneFilter = ctx.createBiquadFilter();
       droneFilter.type = 'lowpass';
@@ -219,7 +245,7 @@
   function playCompletionChime() {
     var ctx = ensureAudio();
     if (!ctx) return;
-    var notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+    var notes = [523.25, 659.25, 783.99];
     var now = ctx.currentTime;
 
     for (var i = 0; i < notes.length; i++) {
@@ -250,7 +276,9 @@
 
   var timerDisplayEl = document.getElementById('timer-display');
   var phaseLabelEl = document.getElementById('timer-phase-label');
-  var ringProgressEl = document.getElementById('ring-progress');
+  var statusPillEl = document.getElementById('timer-status-pill');
+  var heroSubEl = document.getElementById('hero-sub-label');
+  var heroProgressEl = document.getElementById('hero-progress-fill');
   var startPauseBtn = document.getElementById('start-pause-btn');
   var startPauseLabel = document.getElementById('start-pause-label');
   var iconPlay = document.getElementById('icon-play');
@@ -261,10 +289,10 @@
   var applyCustomBtn = document.getElementById('apply-custom-btn');
 
   var modeLabels = {
-    focus: 'FOCUS',
+    focus: 'FOCUS SESSION',
     short: 'SHORT BREAK',
     long: 'LONG BREAK',
-    custom: 'CUSTOM'
+    custom: 'CUSTOM SESSION'
   };
 
   function renderTimer() {
@@ -273,21 +301,25 @@
     var mins = Math.floor(secs / 60);
     var remSecs = secs % 60;
     timerDisplayEl.textContent = pad2(mins) + ':' + pad2(remSecs);
-    phaseLabelEl.textContent = modeLabels[timerMode] || 'FOCUS';
+    phaseLabelEl.textContent = modeLabels[timerMode] || 'FOCUS SESSION';
 
     var progress = totalSeconds > 0 ? (remainingMs / (totalSeconds * 1000)) : 0;
     if (progress < 0) progress = 0;
     if (progress > 1) progress = 1;
-    ringProgressEl.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - progress)).toFixed(2);
+    heroProgressEl.style.width = (progress * 100).toFixed(2) + '%';
   }
 
   function updatePlayButtonUI() {
     if (isRunning) {
       startPauseLabel.textContent = 'Pause';
+      statusPillEl.textContent = 'RUNNING';
+      heroSubEl.textContent = 'Stay locked in';
       iconPlay.classList.add('hidden');
       iconPause.classList.remove('hidden');
     } else {
       startPauseLabel.textContent = 'Start';
+      statusPillEl.textContent = remainingMs < totalSeconds * 1000 && remainingMs > 0 ? 'PAUSED' : 'READY';
+      heroSubEl.textContent = remainingMs === 0 ? 'Session complete!' : 'Tap Start to lock in';
       iconPlay.classList.remove('hidden');
       iconPause.classList.add('hidden');
     }
@@ -310,8 +342,7 @@
 
   function tick() {
     if (!isRunning) return;
-    var now = Date.now();
-    remainingMs = endTimestamp - now;
+    remainingMs = endTimestamp - Date.now();
     if (remainingMs <= 0) {
       remainingMs = 0;
       isRunning = false;
@@ -355,26 +386,24 @@
   function resetTimer() {
     pauseTimer();
     remainingMs = totalSeconds * 1000;
+    updatePlayButtonUI();
     renderTimer();
   }
 
   startPauseBtn.addEventListener('click', function () {
-    if (isRunning) {
-      pauseTimer();
-    } else {
-      startTimer();
-    }
+    if (isRunning) pauseTimer();
+    else startTimer();
   });
 
   resetBtn.addEventListener('click', resetTimer);
 
-  // Preset Tabs
-  var tabBtns = document.querySelectorAll('.tab-btn');
-  for (var t = 0; t < tabBtns.length; t++) {
-    tabBtns[t].addEventListener('click', function () {
-      for (var k = 0; k < tabBtns.length; k++) {
-        tabBtns[k].classList.remove('active');
-        tabBtns[k].setAttribute('aria-selected', 'false');
+  // Mode Pills
+  var modePills = document.querySelectorAll('.mode-pill');
+  for (var t = 0; t < modePills.length; t++) {
+    modePills[t].addEventListener('click', function () {
+      for (var k = 0; k < modePills.length; k++) {
+        modePills[k].classList.remove('active');
+        modePills[k].setAttribute('aria-selected', 'false');
       }
       this.classList.add('active');
       this.setAttribute('aria-selected', 'true');
@@ -402,23 +431,82 @@
   });
 
   // =========================================================================
-  // Soundboard UI Wiring
+  // Soundboard UI & Master Mute Sync
   // =========================================================================
-  var toggleBtns = document.querySelectorAll('.sound-toggle');
+  var activeMixSummaryEl = document.getElementById('active-mix-summary');
+  var masterMuteBtn = document.getElementById('master-mute-btn');
+  var masterMuteLabel = document.getElementById('master-mute-label');
+  var quickMuteBtn = document.getElementById('quick-mute-btn');
+  var quickMuteLabel = document.getElementById('quick-mute-label');
+  var quickVolOn = document.getElementById('quick-vol-on');
+  var quickVolOff = document.getElementById('quick-vol-off');
+
+  function updateMixSummary() {
+    var activeNames = [];
+    var keys = ['brown', 'pink', 'rain', 'drone'];
+    for (var i = 0; i < keys.length; i++) {
+      if (soundDefs[keys[i]].active) {
+        activeNames.push(soundDefs[keys[i]].label);
+      }
+    }
+    if (activeNames.length === 0) {
+      activeMixSummaryEl.textContent = 'No sounds active — Tap to mix';
+    } else {
+      activeMixSummaryEl.textContent = activeNames.join(' + ');
+    }
+  }
+
+  function syncMuteUI() {
+    masterMuteBtn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+    quickMuteBtn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+    if (isMuted) {
+      masterMuteBtn.classList.add('muted');
+      masterMuteLabel.textContent = 'Muted';
+      quickMuteBtn.classList.add('muted');
+      quickMuteLabel.textContent = 'Muted';
+      quickVolOn.classList.add('hidden');
+      quickVolOff.classList.remove('hidden');
+    } else {
+      masterMuteBtn.classList.remove('muted');
+      masterMuteLabel.textContent = 'Mute All';
+      quickMuteBtn.classList.remove('muted');
+      quickMuteLabel.textContent = 'Audio On';
+      quickVolOn.classList.remove('hidden');
+      quickVolOff.classList.add('hidden');
+    }
+    if (masterGain && audioCtx) {
+      masterGain.gain.setTargetAtTime(isMuted ? 0 : 1, audioCtx.currentTime, 0.04);
+    }
+  }
+
+  function toggleMasterMute() {
+    ensureAudio();
+    isMuted = !isMuted;
+    syncMuteUI();
+  }
+
+  masterMuteBtn.addEventListener('click', toggleMasterMute);
+  quickMuteBtn.addEventListener('click', toggleMasterMute);
+
+  var toggleBtns = document.querySelectorAll('.sound-card-btn');
   for (var s = 0; s < toggleBtns.length; s++) {
     toggleBtns[s].addEventListener('click', function () {
       var name = this.getAttribute('data-toggle');
       var ch = soundDefs[name];
-      var row = this.parentNode;
+      var card = document.querySelector('.sound-card[data-sound="' + name + '"]');
+      var stateBadge = document.querySelector('[data-state="' + name + '"]');
       ch.active = !ch.active;
       this.setAttribute('aria-pressed', ch.active ? 'true' : 'false');
       if (ch.active) {
-        row.classList.add('active');
+        if (card) card.classList.add('active');
+        if (stateBadge) stateBadge.textContent = 'ON';
         startSoundChannel(name);
       } else {
-        row.classList.remove('active');
+        if (card) card.classList.remove('active');
+        if (stateBadge) stateBadge.textContent = 'OFF';
         stopSoundChannel(name);
       }
+      updateMixSummary();
     });
   }
 
@@ -438,45 +526,24 @@
     });
   }
 
-  var masterMuteBtn = document.getElementById('master-mute-btn');
-  var masterMuteLabel = document.getElementById('master-mute-label');
-  var iconVolOn = document.getElementById('icon-vol-on');
-  var iconVolOff = document.getElementById('icon-vol-off');
-
-  masterMuteBtn.addEventListener('click', function () {
-    ensureAudio();
-    isMuted = !isMuted;
-    masterMuteBtn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
-    if (isMuted) {
-      masterMuteBtn.classList.add('muted');
-      masterMuteLabel.textContent = 'Muted';
-      iconVolOn.classList.add('hidden');
-      iconVolOff.classList.remove('hidden');
-    } else {
-      masterMuteBtn.classList.remove('muted');
-      masterMuteLabel.textContent = 'Mute';
-      iconVolOn.classList.remove('hidden');
-      iconVolOff.classList.add('hidden');
-    }
-    if (masterGain && audioCtx) {
-      masterGain.gain.setTargetAtTime(isMuted ? 0 : 1, audioCtx.currentTime, 0.04);
-    }
-  });
-
   // =========================================================================
-  // Session Tasks & Stats
+  // Session Tasks & Donut Stats
   // =========================================================================
   var statSessionsEl = document.getElementById('stat-sessions');
   var statStreakEl = document.getElementById('stat-streak');
+  var donutStreakBadgeEl = document.getElementById('donut-streak-badge');
+  var donutValueEl = document.getElementById('donut-value');
+  var tasksDonutFillEl = document.getElementById('tasks-donut-fill');
   var taskForm = document.getElementById('task-form');
   var taskInput = document.getElementById('task-input');
   var taskListEl = document.getElementById('task-list');
   var taskEmptyEl = document.getElementById('task-empty');
-  var taskCountEl = document.getElementById('task-count');
 
   function renderStats() {
     statSessionsEl.textContent = persisted.sessions || 0;
-    statStreakEl.textContent = (persisted.streak || 0) + 'd';
+    var streakText = (persisted.streak || 0) + 'd';
+    statStreakEl.textContent = streakText;
+    donutStreakBadgeEl.textContent = streakText + ' streak';
   }
 
   function renderTasks() {
@@ -497,7 +564,7 @@
       checkBtn.setAttribute('aria-label', task.done ? 'Mark incomplete' : 'Mark complete');
       checkBtn.setAttribute('data-idx', i);
       if (task.done) {
-        checkBtn.innerHTML = '<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        checkBtn.innerHTML = '<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
       }
       checkBtn.addEventListener('click', function () {
         var idx = parseInt(this.getAttribute('data-idx'), 10);
@@ -515,7 +582,7 @@
       delBtn.className = 'task-del';
       delBtn.setAttribute('aria-label', 'Delete task');
       delBtn.setAttribute('data-idx', i);
-      delBtn.innerHTML = '<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+      delBtn.innerHTML = '<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
       delBtn.addEventListener('click', function () {
         var idx = parseInt(this.getAttribute('data-idx'), 10);
         persisted.tasks.splice(idx, 1);
@@ -529,7 +596,10 @@
       taskListEl.appendChild(li);
     }
 
-    taskCountEl.textContent = doneCount + '/' + tasks.length + ' done';
+    donutValueEl.textContent = doneCount + '/' + tasks.length;
+    var ratio = tasks.length > 0 ? doneCount / tasks.length : 0;
+    tasksDonutFillEl.style.strokeDashoffset = (DONUT_CIRCUMFERENCE * (1 - ratio)).toFixed(2);
+
     if (tasks.length === 0) {
       taskEmptyEl.classList.remove('hidden');
     } else {
@@ -552,4 +622,6 @@
   renderStats();
   renderTasks();
   renderTimer();
+  updatePlayButtonUI();
+  updateMixSummary();
 })();
