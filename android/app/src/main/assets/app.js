@@ -38,9 +38,7 @@
 
   var persisted = loadState();
 
-  // =========================================================================
   // Bottom Navigation & View Switching
-  // =========================================================================
   var navBtns = document.querySelectorAll('.nav-btn');
   var views = document.querySelectorAll('.view');
   var goSoundsBanner = document.getElementById('go-sounds-banner');
@@ -75,9 +73,7 @@
     switchView('view-sounds');
   });
 
-  // =========================================================================
-  // Audio Engine (Zero External Files, Web Audio API + webkitAudioContext)
-  // =========================================================================
+  // Audio Engine (Web Audio API + webkitAudioContext)
   var AudioCtx = window.AudioContext || window.webkitAudioContext;
   var audioCtx = null;
   var masterGain = null;
@@ -264,9 +260,7 @@
     }
   }
 
-  // =========================================================================
   // Pomodoro Timer (Drift-Free Date.now() Delta)
-  // =========================================================================
   var timerMode = 'focus';
   var totalSeconds = 25 * 60;
   var remainingMs = totalSeconds * 1000;
@@ -430,9 +424,7 @@
     resetTimer();
   });
 
-  // =========================================================================
   // Soundboard UI & Master Mute Sync
-  // =========================================================================
   var activeMixSummaryEl = document.getElementById('active-mix-summary');
   var masterMuteBtn = document.getElementById('master-mute-btn');
   var masterMuteLabel = document.getElementById('master-mute-label');
@@ -526,9 +518,7 @@
     });
   }
 
-  // =========================================================================
   // Session Tasks & Donut Stats
-  // =========================================================================
   var statSessionsEl = document.getElementById('stat-sessions');
   var statStreakEl = document.getElementById('stat-streak');
   var donutStreakBadgeEl = document.getElementById('donut-streak-badge');
@@ -624,4 +614,76 @@
   renderTimer();
   updatePlayButtonUI();
   updateMixSummary();
+
+  // Android APK Auto-Updater Bridge
+  var bridge = window.AndroidUpdater;
+  if (bridge) {
+    var verPill = document.getElementById('app-version-pill');
+    var updBanner = document.getElementById('update-banner');
+    var updMsg = document.getElementById('update-msg');
+    var updBtn = document.getElementById('update-action-btn');
+    var updClose = document.getElementById('update-dismiss-btn');
+    var pendingUrl = '';
+    var needsPerm = false;
+    var curVer = bridge.getAppVersion ? bridge.getAppVersion() : '1.0.0';
+
+    verPill.textContent = 'v' + curVer;
+    verPill.classList.remove('hidden');
+
+    window.__onUpdateStatus = function (d) {
+      if (!d) return;
+      if (d.state === 'available') {
+        pendingUrl = d.url || '';
+        needsPerm = false;
+        updMsg.textContent = 'Update v' + d.latest + ' ready';
+        updBtn.textContent = 'Install';
+        updBtn.disabled = false;
+        updBanner.classList.remove('hidden');
+      } else if (d.state === 'downloading') {
+        updMsg.textContent = 'Downloading ' + (d.progress || 0) + '%';
+        updBtn.disabled = true;
+      } else if (d.state === 'ready') {
+        updMsg.textContent = 'Opening installer...';
+        updBtn.disabled = false;
+      } else if (d.state === 'permission') {
+        needsPerm = true;
+        updMsg.textContent = 'Allow app installs, then tap Retry';
+        updBtn.textContent = 'Settings';
+        updBtn.disabled = false;
+        updBanner.classList.remove('hidden');
+      } else if (d.state === 'uptodate' && !d.silent) {
+        verPill.textContent = 'Latest';
+        window.setTimeout(function () { verPill.textContent = 'v' + curVer; }, 2000);
+      } else if (d.state === 'error') {
+        updMsg.textContent = d.message || 'Update check failed';
+        updBtn.disabled = false;
+        updBanner.classList.remove('hidden');
+      }
+    };
+
+    verPill.addEventListener('click', function () {
+      verPill.textContent = '...';
+      bridge.checkForUpdate(false);
+    });
+
+    updBtn.addEventListener('click', function () {
+      if (needsPerm) {
+        bridge.openInstallSettings();
+        needsPerm = false;
+        updBtn.textContent = 'Retry';
+      } else if (updBtn.textContent === 'Retry') {
+        bridge.retryInstall();
+      } else if (pendingUrl) {
+        bridge.downloadAndInstall(pendingUrl);
+      }
+    });
+
+    updClose.addEventListener('click', function () {
+      updBanner.classList.add('hidden');
+    });
+
+    window.setTimeout(function () {
+      bridge.checkForUpdate(true);
+    }, 1500);
+  }
 })();
