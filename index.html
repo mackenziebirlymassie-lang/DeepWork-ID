@@ -1,220 +1,206 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#0B0B0D">
-  <title>DeepWork — Focus &amp; Ambient Soundboard</title>
-  <link rel="stylesheet" href="styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0B0B0D">
+<title>DeepWork — Focus &amp; Ambient Soundboard</title>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-frame">
-    <header class="top-bar">
-      <div class="brand">
-        <span class="brand-mark">DW</span>
-        <span class="brand-name">DEEPWORK</span>
-      </div>
-      <div class="header-pills">
-        <button type="button" class="stat-chip hidden" id="app-version-pill" title="Check for updates">v1.0</button>
-        <div class="stat-chip" title="Completed Focus Sessions">
-          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          <span id="stat-sessions">0</span>
-        </div>
-        <div class="stat-chip chip-lime" title="Daily Streak">
-          <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-          <span id="stat-streak">0d</span>
-        </div>
-      </div>
-    </header>
-
-    <div class="update-banner hidden" id="update-banner">
-      <span class="update-msg" id="update-msg">Update available</span>
-      <div class="update-actions">
-        <button type="button" class="update-btn" id="update-action-btn">Update</button>
-        <button type="button" class="update-close" id="update-dismiss-btn" aria-label="Dismiss">&times;</button>
-      </div>
-    </div>
-
-    <main class="views-container">
-      <section class="view active" id="view-timer" aria-label="Timer">
-        <div class="mode-pills" role="tablist" aria-label="Timer presets">
-          <button type="button" class="mode-pill active" data-mode="focus" data-minutes="25" role="tab" aria-selected="true">25m Focus</button>
-          <button type="button" class="mode-pill" data-mode="short" data-minutes="5" role="tab" aria-selected="false">5m Short</button>
-          <button type="button" class="mode-pill" data-mode="long" data-minutes="15" role="tab" aria-selected="false">15m Long</button>
-          <button type="button" class="mode-pill" data-mode="custom" data-minutes="45" role="tab" aria-selected="false">Custom</button>
-        </div>
-
-        <div class="custom-bar hidden" id="custom-row">
-          <label for="custom-minutes" class="custom-label">Minutes (1-180)</label>
-          <div class="custom-controls">
-            <input type="number" id="custom-minutes" min="1" max="180" value="45" inputmode="numeric">
-            <button type="button" class="btn-dark-sm" id="apply-custom-btn">Apply</button>
-          </div>
-        </div>
-
-        <div class="hero-card">
-          <div class="hero-top">
-            <span class="sticker-badge" id="timer-phase-label">FOCUS SESSION</span>
-            <span class="hero-status" id="timer-status-pill">READY</span>
-          </div>
-          <div class="hero-time" id="timer-display">25:00</div>
-          <div class="hero-progress-track">
-            <div class="hero-progress-fill" id="hero-progress-fill"></div>
-          </div>
-          <div class="hero-sub" id="hero-sub-label">Tap Start to lock in</div>
-        </div>
-
-        <div class="action-grid">
-          <button type="button" class="action-tile tile-primary" id="start-pause-btn">
-            <span class="tile-icon">
-              <svg class="icon-md" id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-              <svg class="icon-md hidden" id="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
-            </span>
-            <span class="tile-label" id="start-pause-label">Start</span>
-          </button>
-
-          <button type="button" class="action-tile" id="reset-btn">
-            <span class="tile-icon">
-              <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-            </span>
-            <span class="tile-label">Reset</span>
-          </button>
-
-          <button type="button" class="action-tile" id="quick-mute-btn" aria-pressed="false">
-            <span class="tile-icon">
-              <svg class="icon-md" id="quick-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-              <svg class="icon-md hidden" id="quick-vol-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
-            </span>
-            <span class="tile-label" id="quick-mute-label">Audio On</span>
-          </button>
-        </div>
-
-        <button type="button" class="violet-banner" id="go-sounds-banner">
-          <div class="banner-text">
-            <span class="banner-eyebrow">AMBIENT MIX</span>
-            <span class="banner-title" id="active-mix-summary">No sounds active — Tap to mix</span>
-          </div>
-          <span class="banner-arrow">
-            <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-          </span>
-        </button>
-      </section>
-
-      <section class="view" id="view-sounds" aria-label="Ambient Soundboard">
-        <div class="view-hero-head">
-          <h1 class="display-title">What do you want to hear <span class="accent-italic">today?</span></h1>
-          <button type="button" class="mute-pill" id="master-mute-btn" aria-pressed="false">
-            <span id="master-mute-label">Mute All</span>
-          </button>
-        </div>
-
-        <div class="sound-stack">
-          <div class="sound-card" data-sound="brown">
-            <div class="sound-card-top">
-              <button type="button" class="sound-card-btn" data-toggle="brown" aria-pressed="false">
-                <span class="sound-badge badge-lime">
-                  <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h2l3-6 4 12 4-8 3 4h4"></path></svg>
-                </span>
-                <span class="sound-meta"><span class="sound-title">Brown Noise</span><span class="sound-desc">Deep low-frequency rumble</span></span>
-                <span class="sound-state" data-state="brown">OFF</span>
-              </button>
-            </div>
-            <div class="sound-slider-row">
-              <input type="range" class="sound-slider" data-slider="brown" min="0" max="100" value="55" aria-label="Brown Noise volume">
-              <span class="sound-pct" data-val="brown">55%</span>
-            </div>
-          </div>
-
-          <div class="sound-card" data-sound="pink">
-            <div class="sound-card-top">
-              <button type="button" class="sound-card-btn" data-toggle="pink" aria-pressed="false">
-                <span class="sound-badge badge-violet">
-                  <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"></path></svg>
-                </span>
-                <span class="sound-meta"><span class="sound-title">Pink Noise</span><span class="sound-desc">Balanced warm static</span></span>
-                <span class="sound-state" data-state="pink">OFF</span>
-              </button>
-            </div>
-            <div class="sound-slider-row">
-              <input type="range" class="sound-slider" data-slider="pink" min="0" max="100" value="40" aria-label="Pink Noise volume">
-              <span class="sound-pct" data-val="pink">40%</span>
-            </div>
-          </div>
-
-          <div class="sound-card" data-sound="rain">
-            <div class="sound-card-top">
-              <button type="button" class="sound-card-btn" data-toggle="rain" aria-pressed="false">
-                <span class="sound-badge badge-blue">
-                  <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path><line x1="8" y1="19" x2="8" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line><line x1="16" y1="19" x2="16" y2="21"></line></svg>
-                </span>
-                <span class="sound-meta"><span class="sound-title">Rain</span><span class="sound-desc">Soft steady downpour</span></span>
-                <span class="sound-state" data-state="rain">OFF</span>
-              </button>
-            </div>
-            <div class="sound-slider-row">
-              <input type="range" class="sound-slider" data-slider="rain" min="0" max="100" value="45" aria-label="Rain volume">
-              <span class="sound-pct" data-val="rain">45%</span>
-            </div>
-          </div>
-
-          <div class="sound-card" data-sound="drone">
-            <div class="sound-card-top">
-              <button type="button" class="sound-card-btn" data-toggle="drone" aria-pressed="false">
-                <span class="sound-badge badge-coral">
-                  <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-                </span>
-                <span class="sound-meta"><span class="sound-title">Lo-Fi Drone</span><span class="sound-desc">Warm harmonic fifths</span></span>
-                <span class="sound-state" data-state="drone">OFF</span>
-              </button>
-            </div>
-            <div class="sound-slider-row">
-              <input type="range" class="sound-slider" data-slider="drone" min="0" max="100" value="35" aria-label="Lo-Fi Drone volume">
-              <span class="sound-pct" data-val="drone">35%</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="view" id="view-tasks" aria-label="Tasks and Progress">
-        <div class="stats-donut-card">
-          <div class="donut-wrap">
-            <svg class="donut-svg" viewBox="0 0 180 180" aria-hidden="true"><circle class="donut-track" cx="90" cy="90" r="72"></circle><circle class="donut-fill" id="tasks-donut-fill" cx="90" cy="90" r="72"></circle></svg>
-            <div class="donut-center">
-              <span class="donut-kicker">Session</span>
-              <span class="donut-value" id="donut-value">0/0</span>
-              <span class="donut-badge" id="donut-streak-badge">0d streak</span>
-            </div>
-          </div>
-        </div>
-
-        <form class="task-form" id="task-form">
-          <input type="text" id="task-input" class="task-input" placeholder="Add a focus task..." maxlength="120" autocomplete="off">
-          <button type="submit" class="btn-lime-add" aria-label="Add task">
-            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          </button>
-        </form>
-
-        <ul class="task-list" id="task-list"></ul>
-        <p class="task-empty" id="task-empty">No tasks yet. Add one to lock in your session.</p>
-      </section>
-    </main>
-
-    <nav class="bottom-nav" aria-label="Primary navigation">
-      <button type="button" class="nav-btn active" data-view="view-timer" aria-current="page">
-        <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 1.5"></path><path d="M9 2h6"></path></svg>
-        <span>Timer</span>
-      </button>
-      <button type="button" class="nav-btn" data-view="view-sounds">
-        <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
-        <span>Sounds</span>
-      </button>
-      <button type="button" class="nav-btn" data-view="view-tasks">
-        <svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-        <span>Tasks</span>
-      </button>
-    </nav>
-  </div>
-
-  <script defer src="app.js"></script>
+<div class="ambient-bg" aria-hidden="true"><div class="orb orb-lime"></div><div class="orb orb-violet"></div></div>
+<div class="app-frame">
+<header class="top-bar">
+<div class="brand">
+<span class="brand-mark">DW</span>
+<span class="brand-name">DEEPWORK</span>
+</div>
+<div class="header-pills">
+<button type="button" class="stat-chip glass-btn hidden" id="app-version-pill" title="Check for updates">v1.0</button>
+<div class="stat-chip" title="Completed Focus Sessions">
+<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+<span id="stat-sessions">0</span>
+</div>
+<div class="stat-chip chip-lime" title="Daily Streak">
+<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+<span id="stat-streak">0d</span>
+</div>
+</div>
+</header>
+<div class="update-banner glass-surface hidden" id="update-banner">
+<span class="update-msg" id="update-msg">Update available</span>
+<div class="update-actions">
+<button type="button" class="update-btn" id="update-action-btn">Update</button>
+<button type="button" class="update-close" id="update-dismiss-btn" aria-label="Dismiss">&times;</button>
+</div>
+</div>
+<main class="views-viewport" id="views-viewport">
+<div class="views-track" id="views-track">
+<section class="view active" id="view-timer" aria-label="Timer">
+<div class="mode-pills" role="tablist" aria-label="Timer presets">
+<button type="button" class="mode-pill glass-btn active" data-mode="focus" data-minutes="25" role="tab" aria-selected="true">25m Focus</button>
+<button type="button" class="mode-pill glass-btn" data-mode="short" data-minutes="5" role="tab" aria-selected="false">5m Short</button>
+<button type="button" class="mode-pill glass-btn" data-mode="long" data-minutes="15" role="tab" aria-selected="false">15m Long</button>
+<button type="button" class="mode-pill glass-btn" data-mode="custom" data-minutes="45" role="tab" aria-selected="false">Custom</button>
+</div>
+<div class="custom-bar glass-surface hidden" id="custom-row">
+<label for="custom-minutes" class="custom-label">Minutes (1-180)</label>
+<div class="custom-controls">
+<input type="number" id="custom-minutes" min="1" max="180" value="45" inputmode="numeric">
+<button type="button" class="btn-dark-sm" id="apply-custom-btn">Apply</button>
+</div>
+</div>
+<div class="hero-card">
+<div class="hero-top">
+<span class="sticker-badge" id="timer-phase-label">FOCUS SESSION</span>
+<span class="hero-status" id="timer-status-pill">READY</span>
+</div>
+<div class="hero-time" id="timer-display">25:00</div>
+<div class="hero-progress-track">
+<div class="hero-progress-fill" id="hero-progress-fill"></div>
+</div>
+<div class="hero-sub" id="hero-sub-label">Tap Start to lock in</div>
+</div>
+<div class="action-grid">
+<button type="button" class="action-tile tile-primary glass-btn glass-primary" id="start-pause-btn">
+<span class="tile-icon">
+<svg class="icon-md" id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+<svg class="icon-md hidden" id="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
+</span>
+<span class="tile-label" id="start-pause-label">Start</span>
+</button>
+<button type="button" class="action-tile glass-btn" id="reset-btn">
+<span class="tile-icon">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+</span>
+<span class="tile-label">Reset</span>
+</button>
+<button type="button" class="action-tile glass-btn" id="quick-mute-btn" aria-pressed="false">
+<span class="tile-icon">
+<svg class="icon-md" id="quick-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+<svg class="icon-md hidden" id="quick-vol-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+</span>
+<span class="tile-label" id="quick-mute-label">Audio On</span>
+</button>
+</div>
+<button type="button" class="violet-banner glass-violet" id="go-sounds-banner">
+<div class="banner-text">
+<span class="banner-eyebrow">AMBIENT MIX</span>
+<span class="banner-title" id="active-mix-summary">No sounds active — Tap to mix</span>
+</div>
+<span class="banner-arrow">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+</span>
+</button>
+</section>
+<section class="view" id="view-sounds" aria-label="Ambient Soundboard">
+<div class="view-hero-head">
+<h1 class="display-title">What do you want to hear <span class="accent-italic">today?</span></h1>
+<button type="button" class="mute-pill glass-btn" id="master-mute-btn" aria-pressed="false">
+<span id="master-mute-label">Mute All</span>
+</button>
+</div>
+<div class="sound-stack">
+<div class="sound-card" data-sound="brown">
+<div class="sound-card-top">
+<button type="button" class="sound-card-btn" data-toggle="brown" aria-pressed="false">
+<span class="sound-badge badge-lime">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h2l3-6 4 12 4-8 3 4h4"></path></svg>
+</span>
+<span class="sound-meta"><span class="sound-title">Brown Noise</span><span class="sound-desc">Deep low-frequency rumble</span></span>
+<span class="sound-state" data-state="brown">OFF</span>
+</button>
+</div>
+<div class="sound-slider-row">
+<input type="range" class="sound-slider" data-slider="brown" min="0" max="100" value="55" aria-label="Brown Noise volume">
+<span class="sound-pct" data-val="brown">55%</span>
+</div>
+</div>
+<div class="sound-card" data-sound="pink">
+<div class="sound-card-top">
+<button type="button" class="sound-card-btn" data-toggle="pink" aria-pressed="false">
+<span class="sound-badge badge-violet">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"></path></svg>
+</span>
+<span class="sound-meta"><span class="sound-title">Pink Noise</span><span class="sound-desc">Balanced warm static</span></span>
+<span class="sound-state" data-state="pink">OFF</span>
+</button>
+</div>
+<div class="sound-slider-row">
+<input type="range" class="sound-slider" data-slider="pink" min="0" max="100" value="40" aria-label="Pink Noise volume">
+<span class="sound-pct" data-val="pink">40%</span>
+</div>
+</div>
+<div class="sound-card" data-sound="rain">
+<div class="sound-card-top">
+<button type="button" class="sound-card-btn" data-toggle="rain" aria-pressed="false">
+<span class="sound-badge badge-blue">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path><line x1="8" y1="19" x2="8" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line><line x1="16" y1="19" x2="16" y2="21"></line></svg>
+</span>
+<span class="sound-meta"><span class="sound-title">Rain</span><span class="sound-desc">Soft steady downpour</span></span>
+<span class="sound-state" data-state="rain">OFF</span>
+</button>
+</div>
+<div class="sound-slider-row">
+<input type="range" class="sound-slider" data-slider="rain" min="0" max="100" value="45" aria-label="Rain volume">
+<span class="sound-pct" data-val="rain">45%</span>
+</div>
+</div>
+<div class="sound-card" data-sound="drone">
+<div class="sound-card-top">
+<button type="button" class="sound-card-btn" data-toggle="drone" aria-pressed="false">
+<span class="sound-badge badge-coral">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+</span>
+<span class="sound-meta"><span class="sound-title">Lo-Fi Drone</span><span class="sound-desc">Warm harmonic fifths</span></span>
+<span class="sound-state" data-state="drone">OFF</span>
+</button>
+</div>
+<div class="sound-slider-row">
+<input type="range" class="sound-slider" data-slider="drone" min="0" max="100" value="35" aria-label="Lo-Fi Drone volume">
+<span class="sound-pct" data-val="drone">35%</span>
+</div>
+</div>
+</div>
+</section>
+<section class="view" id="view-tasks" aria-label="Tasks and Progress">
+<div class="stats-donut-card glass-surface">
+<div class="donut-wrap">
+<svg class="donut-svg" viewBox="0 0 180 180" aria-hidden="true"><circle class="donut-track" cx="90" cy="90" r="72"></circle><circle class="donut-fill" id="tasks-donut-fill" cx="90" cy="90" r="72"></circle></svg>
+<div class="donut-center">
+<span class="donut-kicker">Session</span>
+<span class="donut-value" id="donut-value">0/0</span>
+<span class="donut-badge" id="donut-streak-badge">0d streak</span>
+</div>
+</div>
+</div>
+<form class="task-form" id="task-form">
+<input type="text" id="task-input" class="task-input glass-surface" placeholder="Add a focus task..." maxlength="120" autocomplete="off">
+<button type="submit" class="btn-lime-add" aria-label="Add task">
+<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+</button>
+</form>
+<ul class="task-list" id="task-list"></ul>
+<p class="task-empty" id="task-empty">No tasks yet. Add one to lock in your session.</p>
+</section>
+</div>
+</main>
+<nav class="bottom-nav glass-dock" aria-label="Primary navigation">
+<div class="nav-indicator" id="nav-indicator" aria-hidden="true"></div>
+<button type="button" class="nav-btn active" data-index="0" data-view="view-timer" aria-current="page">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 1.5"></path><path d="M9 2h6"></path></svg>
+<span>Timer</span>
+</button>
+<button type="button" class="nav-btn" data-index="1" data-view="view-sounds">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+<span>Sounds</span>
+</button>
+<button type="button" class="nav-btn" data-index="2" data-view="view-tasks">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+<span>Tasks</span>
+</button>
+</nav>
+</div>
+<script defer src="app.js"></script>
 </body>
 </html>
