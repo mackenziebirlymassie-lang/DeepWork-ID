@@ -39,7 +39,7 @@ android {
 
 tasks.register('syncWebAssets', Copy) {
     from rootProject.file('..')
-    include 'index.html', 'styles.css', 'app.js'
+    include 'index.html', 'styles.css', 'app.js', 'fonts/**'
     into file('src/main/assets')
 }
 
