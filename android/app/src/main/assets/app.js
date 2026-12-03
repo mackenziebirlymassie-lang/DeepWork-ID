@@ -72,7 +72,7 @@ switchView(parseInt(this.getAttribute('data-index'), 10) || 0);
 goSoundsBanner.addEventListener('click', function () {
 switchView(1);
 });
-var touchStartX = 0, touchStartY = 0, touchDx = 0, isSwiping = false, skipSwipe = false;
+var touchStartX = 0, touchStartY = 0, touchDx = 0, viewportW = 1, isSwiping = false, skipSwipe = false;
 viewsViewport.addEventListener('touchstart', function (e) {
 if (e.touches.length !== 1 || (e.target && e.target.tagName === 'INPUT')) {
 skipSwipe = true;
@@ -81,6 +81,7 @@ return;
 skipSwipe = false;
 isSwiping = false;
 touchDx = 0;
+viewportW = viewsViewport.offsetWidth || 1;
 touchStartX = e.touches[0].clientX;
 touchStartY = e.touches[0].clientY;
 }, { passive: true });
@@ -101,8 +102,7 @@ if ((currentViewIndex === 0 && dx > 0) || (currentViewIndex === views.length - 1
 touchDx = dx * 0.3;
 }
 var basePct = -(currentViewIndex * 33.3333);
-var w = viewsViewport.offsetWidth || 1;
-setTrackTransform(basePct + (touchDx / (w * 3)) * 100);
+setTrackTransform(basePct + (touchDx / (viewportW * 3)) * 100);
 }, { passive: true });
 function endSwipe() {
 if (!isSwiping) return;
@@ -131,13 +131,8 @@ if (!r.width || !r.height) return;
 btn.style.setProperty('--gx', (((clientX - r.left) / r.width) * 100).toFixed(1) + '%');
 btn.style.setProperty('--gy', (((clientY - r.top) / r.height) * 100).toFixed(1) + '%');
 }
-document.addEventListener('pointermove', function (e) {
+document.addEventListener('pointerdown', function (e) {
 updateSpecular(e.clientX, e.clientY, e.target);
-});
-document.addEventListener('touchstart', function (e) {
-if (e.touches && e.touches[0]) {
-updateSpecular(e.touches[0].clientX, e.touches[0].clientY, e.target);
-}
 }, { passive: true });
 var AudioCtx = window.AudioContext || window.webkitAudioContext;
 var audioCtx = null;
