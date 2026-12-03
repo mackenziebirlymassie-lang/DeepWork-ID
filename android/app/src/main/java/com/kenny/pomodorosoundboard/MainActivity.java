@@ -215,28 +215,46 @@ public class MainActivity extends Activity {
                 public void run() {
                     HttpURLConnection conn = null;
                     try {
-                        URL url = new URL(apkUrl);
-                        conn = (HttpURLConnection) url.openConnection();
-                        conn.setInstanceFollowRedirects(true);
-                        conn.setConnectTimeout(10000);
-                        conn.setReadTimeout(15000);
-                        conn.setRequestProperty("User-Agent", "DeepWork-Android");
-
-                        int code = conn.getResponseCode();
+                        String currentUrl = apkUrl;
+                        int code = 0;
+                        for (int hop = 0; hop < 5; hop++) {
+                            if (conn != null) conn.disconnect();
+                            URL url = new URL(currentUrl);
+                            conn = (HttpURLConnection) url.openConnection();
+                            conn.setInstanceFollowRedirects(false);
+                            conn.setConnectTimeout(10000);
+                            conn.setReadTimeout(15000);
+                            conn.setRequestProperty("User-Agent", "DeepWork-Android");
+                            code = conn.getResponseCode();
+                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                                String next = conn.getHeaderField("Location");
+                                if (next == null || !next.startsWith("https://")) {
+                                    throw new Exception("Invalid redirect");
+                                }
+                                currentUrl = next;
+                            } else {
+                                break;
+                            }
+                        }
                         if (code != 200) {
                             throw new Exception("Download HTTP " + code);
                         }
 
                         int total = conn.getContentLength();
+                        File tmpFile = new File(getCacheDir(), "update.apk.tmp");
                         File outFile = new File(getCacheDir(), "update.apk");
                         InputStream in = conn.getInputStream();
-                        FileOutputStream fos = new FileOutputStream(outFile);
+                        FileOutputStream fos = new FileOutputStream(tmpFile);
                         byte[] buf = new byte[8192];
                         int read;
                         long downloaded = 0;
                         int lastPct = -1;
+                        boolean validHeader = false;
 
                         while ((read = in.read(buf)) != -1) {
+                            if (downloaded == 0 && read >= 2) {
+                                validHeader = (buf[0] == 0x50 && buf[1] == 0x4B);
+                            }
                             fos.write(buf, 0, read);
                             downloaded += read;
                             if (total > 0) {
@@ -253,6 +271,15 @@ public class MainActivity extends Activity {
                         fos.flush();
                         fos.close();
                         in.close();
+
+                        if (!validHeader || downloaded < 1024) {
+                            tmpFile.delete();
+                            throw new Exception("Invalid APK file");
+                        }
+                        if (outFile.exists()) outFile.delete();
+                        if (!tmpFile.renameTo(outFile)) {
+                            throw new Exception("Failed to stage APK");
+                        }
 
                         JSONObject done = new JSONObject();
                         done.put("state", "ready");

@@ -16,7 +16,16 @@ android {
         versionName "1.0.${ciRun}"
     }
 
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
         }
