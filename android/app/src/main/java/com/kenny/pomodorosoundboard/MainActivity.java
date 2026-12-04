@@ -36,7 +36,7 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
 
-    private static final String RELEASES_API = "https://api.github.com/repos/mackenziebirlymassie-lang/PSB-ID/releases/latest";
+    private static final String RELEASES_API = "https://api.github.com/repos/mackenziebirlymassie-lang/DeepWork-ID/releases/latest";
     private WebView webView;
     private volatile boolean isWorking = false;
     private boolean notifPermRequested = false;
