@@ -53,7 +53,13 @@
 <div class="hero-card">
 <div class="hero-top">
 <span class="sticker-badge" id="timer-phase-label">FOCUS SESSION</span>
+<div class="hero-top-right">
+<button type="button" class="awake-pill" id="keep-awake-btn" aria-pressed="false" title="Keep screen on">
+<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+<span>Awake</span>
+</button>
 <span class="hero-status" id="timer-status-pill">READY</span>
+</div>
 </div>
 <div class="hero-time" id="timer-display">25:00</div>
 <div class="hero-progress-track">
@@ -160,6 +166,14 @@
 <input type="range" class="sound-slider" data-slider="drone" min="0" max="100" value="35" aria-label="Lo-Fi Drone volume">
 <span class="sound-pct" data-val="drone">35%</span>
 </div>
+</div>
+</div>
+<div class="chime-card glass-surface">
+<div class="chime-head"><span class="chime-title">Completion Chime</span><span class="chime-hint">Tap to preview</span></div>
+<div class="chime-pills" role="radiogroup" aria-label="Completion chime style">
+<button type="button" class="chime-pill glass-btn active" data-chime="chord" aria-pressed="true">Warm Chord</button>
+<button type="button" class="chime-pill glass-btn" data-chime="bowl" aria-pressed="false">Singing Bowl</button>
+<button type="button" class="chime-pill glass-btn" data-chime="pulse" aria-pressed="false">Minimal Pulse</button>
 </div>
 </div>
 </section>

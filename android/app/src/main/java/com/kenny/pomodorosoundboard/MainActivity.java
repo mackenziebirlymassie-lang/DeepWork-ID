@@ -1,13 +1,19 @@
 package com.kenny.pomodorosoundboard;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import android.view.Window;
 import android.view.WindowManager;
@@ -33,6 +39,8 @@ public class MainActivity extends Activity {
     private static final String RELEASES_API = "https://api.github.com/repos/mackenziebirlymassie-lang/PSB-ID/releases/latest";
     private WebView webView;
     private volatile boolean isWorking = false;
+    private boolean notifPermRequested = false;
+    private boolean sessionServiceRunning = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -56,6 +64,7 @@ public class MainActivity extends Activity {
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         webView.addJavascriptInterface(new UpdaterBridge(), "AndroidUpdater");
+        webView.addJavascriptInterface(new NativeBridge(), "AndroidNative");
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
 
@@ -321,6 +330,84 @@ public class MainActivity extends Activity {
         }
     }
 
+    public class NativeBridge {
+
+        @JavascriptInterface
+        public void setKeepScreenOn(final boolean enabled) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (enabled) {
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } else {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void vibrate(final int pattern) {
+            try {
+                Vibrator v;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                    v = vm != null ? vm.getDefaultVibrator() : null;
+                } else {
+                    v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                }
+                if (v == null || !v.hasVibrator()) return;
+                if (pattern == 1) {
+                    long[] timings = {0, 140, 90, 140, 90, 260};
+                    int[] amps = {0, 180, 0, 210, 0, 255};
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v.vibrate(VibrationEffect.createWaveform(timings, amps, -1));
+                    } else {
+                        v.vibrate(timings, -1);
+                    }
+                } else {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v.vibrate(VibrationEffect.createOneShot(12, 80));
+                    } else {
+                        v.vibrate(12);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void setSessionActive(final boolean active, final String title, final String text) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (active) {
+                            if (Build.VERSION.SDK_INT >= 33 && !notifPermRequested) {
+                                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                    notifPermRequested = true;
+                                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+                                }
+                            }
+                            Intent i = new Intent(MainActivity.this, FocusService.class);
+                            i.setAction(FocusService.ACTION_START);
+                            i.putExtra(FocusService.EXTRA_TITLE, title != null ? title : "DeepWork");
+                            i.putExtra(FocusService.EXTRA_TEXT, text != null ? text : "Focus session active");
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                startForegroundService(i);
+                            } else {
+                                startService(i);
+                            }
+                            sessionServiceRunning = true;
+                        } else if (sessionServiceRunning) {
+                            stopService(new Intent(MainActivity.this, FocusService.class));
+                            sessionServiceRunning = false;
+                        }
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+    }
+
     @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
@@ -332,6 +419,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (sessionServiceRunning) {
+            try {
+                stopService(new Intent(this, FocusService.class));
+            } catch (Exception ignored) {}
+            sessionServiceRunning = false;
+        }
         if (webView != null) {
             webView.destroy();
         }

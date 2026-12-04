@@ -281,15 +281,88 @@ nodeRef.stop();
 nodeRef.stop();
 }
 }
-function playCompletionChime() {
+function hapticTap() {
+try {
+if (window.AndroidNative && window.AndroidNative.vibrate) {
+window.AndroidNative.vibrate(0);
+} else if (navigator.vibrate) {
+navigator.vibrate(12);
+}
+} catch (e) {}
+}
+function hapticComplete() {
+try {
+if (window.AndroidNative && window.AndroidNative.vibrate) {
+window.AndroidNative.vibrate(1);
+} else if (navigator.vibrate) {
+navigator.vibrate([140, 90, 140, 90, 260]);
+}
+} catch (e) {}
+}
+function hasActiveSound() {
+var keys = ['brown', 'pink', 'rain', 'drone'];
+for (var i = 0; i < keys.length; i++) {
+if (soundDefs[keys[i]].active) return true;
+}
+return false;
+}
+function syncBackgroundService() {
+var nat = window.AndroidNative;
+if (!nat || !nat.setSessionActive) return;
+var soundOn = hasActiveSound() && !isMuted;
+var active = isRunning || soundOn;
+if (!active) {
+nat.setSessionActive(false, '', '');
+return;
+}
+var title = isRunning ? ('DeepWork · ' + (modeLabels[timerMode] || 'FOCUS')) : 'DeepWork · Ambient Audio';
+var text = isRunning && soundOn ? 'Timer & ambient sound active' : (isRunning ? 'Focus timer running' : 'Ambient soundboard playing');
+nat.setSessionActive(true, title, text);
+}
+function playCompletionChime(style) {
 var ctx = ensureAudio();
 if (!ctx) return;
-var notes = [523.25, 659.25, 783.99];
+var kind = style || persisted.chime || 'chord';
 var now = ctx.currentTime;
-for (var i = 0; i < notes.length; i++) {
-var osc = ctx.createOscillator();
-var g = ctx.createGain();
-var start = now + i * 0.14;
+var i, osc, g, start;
+if (kind === 'bowl') {
+var partials = [220, 440, 442.2, 659.25];
+var amps = [0.22, 0.12, 0.10, 0.06];
+for (i = 0; i < partials.length; i++) {
+osc = ctx.createOscillator();
+g = ctx.createGain();
+osc.type = 'sine';
+osc.frequency.setValueAtTime(partials[i], now);
+g.gain.setValueAtTime(0.0001, now);
+g.gain.linearRampToValueAtTime(amps[i], now + 0.06);
+g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+osc.connect(g);
+g.connect(ctx.destination);
+osc.start(now);
+osc.stop(now + 2.25);
+}
+} else if (kind === 'pulse') {
+var pings = [880, 1174.66];
+for (i = 0; i < pings.length; i++) {
+osc = ctx.createOscillator();
+g = ctx.createGain();
+start = now + i * 0.16;
+osc.type = 'triangle';
+osc.frequency.setValueAtTime(pings[i], start);
+g.gain.setValueAtTime(0.0001, start);
+g.gain.linearRampToValueAtTime(0.22, start + 0.015);
+g.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+osc.connect(g);
+g.connect(ctx.destination);
+osc.start(start);
+osc.stop(start + 0.32);
+}
+} else {
+var notes = [523.25, 659.25, 783.99];
+for (i = 0; i < notes.length; i++) {
+osc = ctx.createOscillator();
+g = ctx.createGain();
+start = now + i * 0.14;
 osc.type = 'sine';
 osc.frequency.setValueAtTime(notes[i], start);
 g.gain.setValueAtTime(0.0001, start);
@@ -299,6 +372,7 @@ osc.connect(g);
 g.connect(ctx.destination);
 osc.start(start);
 osc.stop(start + 0.95);
+}
 }
 }
 var timerMode = 'focus';
@@ -378,6 +452,8 @@ tickInterval = null;
 renderTimer();
 updatePlayButtonUI();
 playCompletionChime();
+hapticComplete();
+syncBackgroundService();
 if (timerMode === 'focus' || timerMode === 'custom') {
 recordCompletedFocus();
 }
@@ -393,6 +469,7 @@ remainingMs = totalSeconds * 1000;
 isRunning = true;
 endTimestamp = Date.now() + remainingMs;
 updatePlayButtonUI();
+syncBackgroundService();
 if (tickInterval) window.clearInterval(tickInterval);
 tickInterval = window.setInterval(tick, 200);
 }
@@ -406,21 +483,28 @@ tickInterval = null;
 }
 updatePlayButtonUI();
 renderTimer();
+syncBackgroundService();
 }
 function resetTimer() {
 pauseTimer();
 remainingMs = totalSeconds * 1000;
 updatePlayButtonUI();
 renderTimer();
+syncBackgroundService();
 }
 startPauseBtn.addEventListener('click', function () {
+hapticTap();
 if (isRunning) pauseTimer();
 else startTimer();
 });
-resetBtn.addEventListener('click', resetTimer);
+resetBtn.addEventListener('click', function () {
+hapticTap();
+resetTimer();
+});
 var modePills = document.querySelectorAll('.mode-pill');
 for (var t = 0; t < modePills.length; t++) {
 modePills[t].addEventListener('click', function () {
+hapticTap();
 for (var k = 0; k < modePills.length; k++) {
 modePills[k].classList.remove('active');
 modePills[k].setAttribute('aria-selected', 'false');
@@ -492,14 +576,17 @@ masterGain.gain.setTargetAtTime(isMuted ? 0 : 1, audioCtx.currentTime, 0.04);
 }
 function toggleMasterMute() {
 ensureAudio();
+hapticTap();
 isMuted = !isMuted;
 syncMuteUI();
+syncBackgroundService();
 }
 masterMuteBtn.addEventListener('click', toggleMasterMute);
 quickMuteBtn.addEventListener('click', toggleMasterMute);
 var toggleBtns = document.querySelectorAll('.sound-card-btn');
 for (var s = 0; s < toggleBtns.length; s++) {
 toggleBtns[s].addEventListener('click', function () {
+hapticTap();
 var name = this.getAttribute('data-toggle');
 var ch = soundDefs[name];
 var card = document.querySelector('.sound-card[data-sound="' + name + '"]');
@@ -516,6 +603,7 @@ if (stateBadge) stateBadge.textContent = 'OFF';
 stopSoundChannel(name);
 }
 updateMixSummary();
+syncBackgroundService();
 });
 }
 var sliders = document.querySelectorAll('.sound-slider');
@@ -609,11 +697,53 @@ taskInput.value = '';
 saveState(persisted);
 renderTasks();
 });
+var keepAwakeBtn = document.getElementById('keep-awake-btn');
+function syncKeepAwake() {
+var on = !!persisted.keepAwake;
+if (keepAwakeBtn) {
+keepAwakeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+if (on) keepAwakeBtn.classList.add('active');
+else keepAwakeBtn.classList.remove('active');
+}
+if (window.AndroidNative && window.AndroidNative.setKeepScreenOn) {
+try { window.AndroidNative.setKeepScreenOn(on); } catch (e) {}
+}
+}
+if (keepAwakeBtn) {
+keepAwakeBtn.addEventListener('click', function () {
+hapticTap();
+persisted.keepAwake = !persisted.keepAwake;
+saveState(persisted);
+syncKeepAwake();
+});
+}
+var chimePills = document.querySelectorAll('.chime-pill');
+function renderChimePills() {
+var cur = persisted.chime || 'chord';
+for (var i = 0; i < chimePills.length; i++) {
+var match = chimePills[i].getAttribute('data-chime') === cur;
+if (match) chimePills[i].classList.add('active');
+else chimePills[i].classList.remove('active');
+chimePills[i].setAttribute('aria-pressed', match ? 'true' : 'false');
+}
+}
+for (var cp = 0; cp < chimePills.length; cp++) {
+chimePills[cp].addEventListener('click', function () {
+var chosen = this.getAttribute('data-chime') || 'chord';
+persisted.chime = chosen;
+saveState(persisted);
+renderChimePills();
+hapticTap();
+playCompletionChime(chosen);
+});
+}
 renderStats();
 renderTasks();
 renderTimer();
 updatePlayButtonUI();
 updateMixSummary();
+syncKeepAwake();
+renderChimePills();
 var bridge = window.AndroidUpdater;
 if (bridge) {
 var verPill = document.getElementById('app-version-pill');
