@@ -16,8 +16,11 @@ public class FocusService extends Service {
 
     public static final String ACTION_START = "com.kenny.pomodorosoundboard.ACTION_START";
     public static final String ACTION_STOP = "com.kenny.pomodorosoundboard.ACTION_STOP";
+    public static final String ACTION_TOGGLE = "com.kenny.pomodorosoundboard.ACTION_TOGGLE";
+    public static final String ACTION_STOP_ALL = "com.kenny.pomodorosoundboard.ACTION_STOP_ALL";
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_TEXT = "text";
+    public static final String EXTRA_RUNNING = "running";
 
     private static final String CHANNEL_ID = "deepwork_session";
     private static final int NOTIF_ID = 1001;
@@ -43,9 +46,62 @@ public class FocusService extends Service {
         }
     }
 
+    public static Notification buildNotification(Context ctx, String title, String text, boolean running) {
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+
+        Intent openIntent = new Intent(ctx, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openPi = PendingIntent.getActivity(ctx, 0, openIntent, piFlags);
+
+        Intent toggleIntent = new Intent(ctx, FocusService.class);
+        toggleIntent.setAction(ACTION_TOGGLE);
+        PendingIntent togglePi = PendingIntent.getService(ctx, 1, toggleIntent, piFlags);
+
+        Intent stopIntent = new Intent(ctx, FocusService.class);
+        stopIntent.setAction(ACTION_STOP_ALL);
+        PendingIntent stopPi = PendingIntent.getService(ctx, 2, stopIntent, piFlags);
+
+        Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            ? new Notification.Builder(ctx, CHANNEL_ID)
+            : new Notification.Builder(ctx);
+
+        return builder
+            .setContentTitle(title != null ? title : "DeepWork")
+            .setContentText(text != null ? text : "Focus session active")
+            .setSmallIcon(R.drawable.ic_stat_focus)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(openPi)
+            .addAction(new Notification.Action.Builder(null, running ? "Pause" : "Resume", togglePi).build())
+            .addAction(new Notification.Action.Builder(null, "Stop", stopPi).build())
+            .build();
+    }
+
+    public static void updateLiveNotification(Context ctx, String title, String text, boolean running) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.notify(NOTIF_ID, buildNotification(ctx, title, text, running));
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+        String action = intent != null ? intent.getAction() : null;
+        if (ACTION_TOGGLE.equals(action)) {
+            MainActivity.dispatchNativeAction("toggle");
+            return START_NOT_STICKY;
+        }
+        if (ACTION_STOP_ALL.equals(action)) {
+            MainActivity.dispatchNativeAction("stop");
+            releaseWakeLock();
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_STOP.equals(action)) {
             releaseWakeLock();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
@@ -58,25 +114,9 @@ public class FocusService extends Service {
         String text = (intent != null && intent.getStringExtra(EXTRA_TEXT) != null)
             ? intent.getStringExtra(EXTRA_TEXT)
             : "Focus session active";
+        boolean running = intent == null || intent.getBooleanExtra(EXTRA_RUNNING, true);
 
-        Intent openIntent = new Intent(this, MainActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent pi = PendingIntent.getActivity(this, 0, openIntent, piFlags);
-
-        Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            ? new Notification.Builder(this, CHANNEL_ID)
-            : new Notification.Builder(this);
-
-        Notification notif = builder
-            .setContentTitle(title)
-            .setContentText(text)
-            .setSmallIcon(R.drawable.ic_stat_focus)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(pi)
-            .build();
-
+        Notification notif = buildNotification(this, title, text, running);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);

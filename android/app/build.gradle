@@ -13,7 +13,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode ciRun
-        versionName "1.0.${ciRun}"
+        versionName "1.1.${ciRun}"
     }
 
     signingConfigs {

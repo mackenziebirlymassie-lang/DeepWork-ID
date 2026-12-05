@@ -37,15 +37,33 @@ import java.net.URL;
 public class MainActivity extends Activity {
 
     private static final String RELEASES_API = "https://api.github.com/repos/mackenziebirlymassie-lang/DeepWork-ID/releases/latest";
+    private static volatile MainActivity activeInstance = null;
     private WebView webView;
     private volatile boolean isWorking = false;
     private boolean notifPermRequested = false;
     private boolean sessionServiceRunning = false;
 
+    public static void dispatchNativeAction(final String action) {
+        final MainActivity act = activeInstance;
+        if (act == null) return;
+        act.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (act.webView != null) {
+                    act.webView.evaluateJavascript(
+                        "window.__onNativeTimerAction && window.__onNativeTimerAction('" + action + "');",
+                        null
+                    );
+                }
+            }
+        });
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeInstance = this;
 
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
@@ -377,6 +395,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setSessionActive(final boolean active, final String title, final String text) {
+            setSessionState(active, title, text, true);
+        }
+
+        @JavascriptInterface
+        public void setSessionState(final boolean active, final String title, final String text, final boolean running) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
@@ -392,6 +415,7 @@ public class MainActivity extends Activity {
                             i.setAction(FocusService.ACTION_START);
                             i.putExtra(FocusService.EXTRA_TITLE, title != null ? title : "DeepWork");
                             i.putExtra(FocusService.EXTRA_TEXT, text != null ? text : "Focus session active");
+                            i.putExtra(FocusService.EXTRA_RUNNING, running);
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                 startForegroundService(i);
                             } else {
@@ -406,6 +430,12 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void updateNotification(final String title, final String text, final boolean running) {
+            if (!sessionServiceRunning) return;
+            FocusService.updateLiveNotification(MainActivity.this, title, text, running);
+        }
     }
 
     @Override
@@ -419,6 +449,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
         if (sessionServiceRunning) {
             try {
                 stopService(new Intent(this, FocusService.class));

@@ -5,21 +5,39 @@ var DONUT_CIRCUMFERENCE = 2 * Math.PI * 72; // 452.39
 function pad2(n) {
 return n < 10 ? '0' + n : '' + n;
 }
-function todayKey() {
-var d = new Date();
+function dateKeyOffset(daysAgo) {
+var d = new Date(Date.now() - daysAgo * 86400000);
 return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function todayKey() {
+return dateKeyOffset(0);
 }
 function yesterdayKey() {
-var d = new Date(Date.now() - 86400000);
-return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+return dateKeyOffset(1);
 }
 function loadState() {
+var def = {
+sessions: 0, streak: 0, lastFocusDate: null, tasks: [],
+cycleCount: 0, autoAdvance: false, theme: 'lime', dailyMinutes: {},
+mix: { volumes: { brown: 55, pink: 40, rain: 45, drone: 35, binaural: 30 }, active: [], binauralHz: 40 }
+};
 try {
 var raw = window.localStorage.getItem(STORAGE_KEY);
-if (raw) return JSON.parse(raw);
+if (raw) {
+var parsed = JSON.parse(raw);
+if (!parsed.mix) parsed.mix = def.mix;
+if (!parsed.mix.volumes) parsed.mix.volumes = def.mix.volumes;
+if (!parsed.mix.active) parsed.mix.active = [];
+if (!parsed.mix.binauralHz) parsed.mix.binauralHz = 40;
+if (!parsed.dailyMinutes) parsed.dailyMinutes = {};
+if (typeof parsed.cycleCount !== 'number') parsed.cycleCount = 0;
+if (!parsed.theme) parsed.theme = 'lime';
+if (!parsed.tasks) parsed.tasks = [];
+return parsed;
+}
 } catch (e) {
 }
-return { sessions: 0, streak: 0, lastFocusDate: null, tasks: [] };
+return def;
 }
 function saveState(state) {
 try {
@@ -138,11 +156,13 @@ var AudioCtx = window.AudioContext || window.webkitAudioContext;
 var audioCtx = null;
 var masterGain = null;
 var isMuted = false;
+var SOUND_KEYS = ['brown', 'pink', 'rain', 'drone', 'binaural'];
 var soundDefs = {
 brown: { label: 'Brown Noise', active: false, volume: 0.55, node: null, gain: null },
 pink: { label: 'Pink Noise', active: false, volume: 0.40, node: null, gain: null },
 rain: { label: 'Rain', active: false, volume: 0.45, node: null, gain: null },
-drone: { label: 'Lo-Fi Drone', active: false, volume: 0.35, node: null, gain: null }
+drone: { label: 'Lo-Fi Drone', active: false, volume: 0.35, node: null, gain: null },
+binaural: { label: 'Binaural', active: false, volume: 0.30, node: null, gain: null, rightOsc: null }
 };
 function ensureAudio() {
 if (!AudioCtx) return null;
@@ -197,7 +217,7 @@ var ch = soundDefs[name];
 if (ch.node) return;
 var chGain = ctx.createGain();
 chGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-chGain.gain.linearRampToValueAtTime(ch.volume * 0.65, ctx.currentTime + 0.25);
+chGain.gain.linearRampToValueAtTime(ch.volume * (name === 'binaural' ? 0.28 : 0.65), ctx.currentTime + 0.25);
 chGain.connect(masterGain);
 ch.gain = chGain;
 if (name === 'brown' || name === 'pink') {
@@ -260,6 +280,28 @@ try { oscs[j].stop(); } catch (e) {}
 }
 }
 };
+} else if (name === 'binaural') {
+var hz = (persisted.mix && persisted.mix.binauralHz) ? persisted.mix.binauralHz : 40;
+var merger = ctx.createChannelMerger(2);
+var leftOsc = ctx.createOscillator();
+var rightOsc = ctx.createOscillator();
+leftOsc.type = 'sine';
+rightOsc.type = 'sine';
+leftOsc.frequency.value = 200;
+rightOsc.frequency.value = 200 + hz;
+leftOsc.connect(merger, 0, 0);
+rightOsc.connect(merger, 0, 1);
+merger.connect(chGain);
+leftOsc.start();
+rightOsc.start();
+ch.rightOsc = rightOsc;
+ch.node = {
+stop: function () {
+ch.rightOsc = null;
+try { leftOsc.stop(); } catch (e) {}
+try { rightOsc.stop(); } catch (e) {}
+}
+};
 }
 }
 function stopSoundChannel(name) {
@@ -300,24 +342,28 @@ navigator.vibrate([140, 90, 140, 90, 260]);
 } catch (e) {}
 }
 function hasActiveSound() {
-var keys = ['brown', 'pink', 'rain', 'drone'];
-for (var i = 0; i < keys.length; i++) {
-if (soundDefs[keys[i]].active) return true;
+for (var i = 0; i < SOUND_KEYS.length; i++) {
+if (soundDefs[SOUND_KEYS[i]].active) return true;
 }
 return false;
 }
+function buildNotifPayload() {
+var soundOn = hasActiveSound() && !isMuted;
+var secs = Math.max(0, Math.ceil(remainingMs / 1000));
+var timeStr = pad2(Math.floor(secs / 60)) + ':' + pad2(secs % 60);
+var title = isRunning ? ('DeepWork · ' + (modeLabels[timerMode] || 'FOCUS')) : 'DeepWork · Ambient Audio';
+var text = isRunning ? (timeStr + ' remaining' + (soundOn ? ' · Sound on' : '')) : 'Ambient soundboard playing';
+return { title: title, text: text, active: isRunning || soundOn };
+}
 function syncBackgroundService() {
 var nat = window.AndroidNative;
-if (!nat || !nat.setSessionActive) return;
-var soundOn = hasActiveSound() && !isMuted;
-var active = isRunning || soundOn;
-if (!active) {
-nat.setSessionActive(false, '', '');
-return;
+if (!nat) return;
+var info = buildNotifPayload();
+if (nat.setSessionState) {
+nat.setSessionState(info.active, info.title, info.text, isRunning);
+} else if (nat.setSessionActive) {
+nat.setSessionActive(info.active, info.title, info.text);
 }
-var title = isRunning ? ('DeepWork · ' + (modeLabels[timerMode] || 'FOCUS')) : 'DeepWork · Ambient Audio';
-var text = isRunning && soundOn ? 'Timer & ambient sound active' : (isRunning ? 'Focus timer running' : 'Ambient soundboard playing');
-nat.setSessionActive(true, title, text);
 }
 function playCompletionChime(style) {
 var ctx = ensureAudio();
@@ -381,6 +427,7 @@ var remainingMs = totalSeconds * 1000;
 var isRunning = false;
 var endTimestamp = 0;
 var tickInterval = null;
+var lastNotifSec = -1;
 var timerDisplayEl = document.getElementById('timer-display');
 var phaseLabelEl = document.getElementById('timer-phase-label');
 var statusPillEl = document.getElementById('timer-status-pill');
@@ -394,12 +441,85 @@ var resetBtn = document.getElementById('reset-btn');
 var customRow = document.getElementById('custom-row');
 var customInput = document.getElementById('custom-minutes');
 var applyCustomBtn = document.getElementById('apply-custom-btn');
+var cycleDots = document.querySelectorAll('#cycle-dots .cycle-dot');
+var autoAdvanceBtn = document.getElementById('auto-advance-btn');
+var extendBtn = document.getElementById('extend-btn');
+var skipBtn = document.getElementById('skip-btn');
+var breathToggleBtn = document.getElementById('breath-toggle-btn');
+var breathBox = document.getElementById('breath-box');
+var breathOrb = document.getElementById('breath-orb');
+var breathPhaseEl = document.getElementById('breath-phase');
+var breathModeBtn = document.getElementById('breath-mode-btn');
+var breathTimer = null, breathActive = false, breathKind = 'box', breathStep = 0, breathSecLeft = 0;
+var BREATH_PATTERNS = {
+box: [
+{ label: 'Inhale', sec: 4, scale: 1.35 },
+{ label: 'Hold', sec: 4, scale: 1.35 },
+{ label: 'Exhale', sec: 4, scale: 0.72 },
+{ label: 'Hold', sec: 4, scale: 0.72 }
+],
+478: [
+{ label: 'Inhale', sec: 4, scale: 1.35 },
+{ label: 'Hold', sec: 7, scale: 1.35 },
+{ label: 'Exhale', sec: 8, scale: 0.72 }
+]
+};
+function applyBreathStep() {
+var seq = BREATH_PATTERNS[breathKind];
+var cur = seq[breathStep];
+breathPhaseEl.textContent = cur.label + ' · ' + breathSecLeft + 's';
+var dur = cur.sec + 's';
+breathOrb.style.webkitTransitionDuration = dur;
+breathOrb.style.transitionDuration = dur;
+var sc = 'scale(' + cur.scale + ')';
+breathOrb.style.webkitTransform = sc;
+breathOrb.style.transform = sc;
+}
+function stopBreathing() {
+breathActive = false;
+if (breathTimer) {
+window.clearInterval(breathTimer);
+breathTimer = null;
+}
+if (breathBox) breathBox.classList.add('hidden');
+if (breathToggleBtn) {
+breathToggleBtn.classList.remove('active');
+breathToggleBtn.setAttribute('aria-pressed', 'false');
+}
+}
+function startBreathing() {
+stopBreathing();
+breathActive = true;
+breathStep = 0;
+breathSecLeft = BREATH_PATTERNS[breathKind][0].sec;
+breathBox.classList.remove('hidden');
+breathToggleBtn.classList.add('active');
+breathToggleBtn.setAttribute('aria-pressed', 'true');
+applyBreathStep();
+breathTimer = window.setInterval(function () {
+breathSecLeft--;
+if (breathSecLeft <= 0) {
+var seq = BREATH_PATTERNS[breathKind];
+breathStep = (breathStep + 1) % seq.length;
+breathSecLeft = seq[breathStep].sec;
+}
+applyBreathStep();
+}, 1000);
+}
 var modeLabels = {
 focus: 'FOCUS SESSION',
 short: 'SHORT BREAK',
 long: 'LONG BREAK',
 custom: 'CUSTOM SESSION'
 };
+var modePills = document.querySelectorAll('.mode-pill');
+function renderCycleDots() {
+var c = persisted.cycleCount || 0;
+for (var i = 0; i < cycleDots.length; i++) {
+if (i < c) cycleDots[i].classList.add('filled');
+else cycleDots[i].classList.remove('filled');
+}
+}
 function renderTimer() {
 var secs = Math.ceil(remainingMs / 1000);
 if (secs < 0) secs = 0;
@@ -427,6 +547,16 @@ iconPlay.classList.remove('hidden');
 iconPause.classList.add('hidden');
 }
 }
+function recordDailyMinutes(mins) {
+if (!persisted.dailyMinutes) persisted.dailyMinutes = {};
+var tk = todayKey();
+persisted.dailyMinutes[tk] = (persisted.dailyMinutes[tk] || 0) + mins;
+var cutoff = dateKeyOffset(14);
+var ks = Object.keys(persisted.dailyMinutes);
+for (var i = 0; i < ks.length; i++) {
+if (ks[i] < cutoff) delete persisted.dailyMinutes[ks[i]];
+}
+}
 function recordCompletedFocus() {
 var today = todayKey();
 persisted.sessions = (persisted.sessions || 0) + 1;
@@ -441,6 +571,58 @@ persisted.lastFocusDate = today;
 saveState(persisted);
 renderStats();
 }
+function selectMode(mode, minutesOverride) {
+timerMode = mode;
+for (var k = 0; k < modePills.length; k++) {
+var match = modePills[k].getAttribute('data-mode') === mode;
+if (match) modePills[k].classList.add('active');
+else modePills[k].classList.remove('active');
+modePills[k].setAttribute('aria-selected', match ? 'true' : 'false');
+}
+if (mode === 'custom') {
+customRow.classList.remove('hidden');
+var val = minutesOverride || parseInt(customInput.value, 10) || 45;
+totalSeconds = Math.max(1, Math.min(180, val)) * 60;
+} else {
+customRow.classList.add('hidden');
+var mins = minutesOverride || (mode === 'short' ? 5 : (mode === 'long' ? 15 : 25));
+totalSeconds = mins * 60;
+}
+if (mode === 'short' || mode === 'long') {
+breathToggleBtn.classList.remove('hidden');
+} else {
+breathToggleBtn.classList.add('hidden');
+stopBreathing();
+}
+resetTimer();
+}
+function finishPhase(completedNaturally) {
+pauseTimer();
+var wasFocus = (timerMode === 'focus' || timerMode === 'custom');
+if (completedNaturally) {
+playCompletionChime();
+hapticComplete();
+if (wasFocus) {
+recordDailyMinutes(Math.max(1, Math.round(totalSeconds / 60)));
+persisted.cycleCount = ((persisted.cycleCount || 0) + 1) % 4;
+recordCompletedFocus();
+renderCycleDots();
+if (typeof renderWeekChart === 'function') renderWeekChart();
+}
+}
+var nextMode = 'focus';
+if (wasFocus) {
+if (completedNaturally) {
+nextMode = (persisted.cycleCount === 0) ? 'long' : 'short';
+} else {
+nextMode = ((persisted.cycleCount || 0) >= 3) ? 'long' : 'short';
+}
+}
+selectMode(nextMode);
+if (completedNaturally && persisted.autoAdvance) {
+window.setTimeout(startTimer, 400);
+}
+}
 function tick() {
 if (!isRunning) return;
 remainingMs = endTimestamp - Date.now();
@@ -451,13 +633,16 @@ window.clearInterval(tickInterval);
 tickInterval = null;
 renderTimer();
 updatePlayButtonUI();
-playCompletionChime();
-hapticComplete();
-syncBackgroundService();
-if (timerMode === 'focus' || timerMode === 'custom') {
-recordCompletedFocus();
-}
+finishPhase(true);
 return;
+}
+var secs = Math.ceil(remainingMs / 1000);
+if (secs !== lastNotifSec) {
+lastNotifSec = secs;
+if (window.AndroidNative && window.AndroidNative.updateNotification) {
+var np = buildNotifPayload();
+window.AndroidNative.updateNotification(np.title, np.text, true);
+}
 }
 renderTimer();
 }
@@ -467,6 +652,7 @@ if (remainingMs <= 0) {
 remainingMs = totalSeconds * 1000;
 }
 isRunning = true;
+lastNotifSec = -1;
 endTimestamp = Date.now() + remainingMs;
 updatePlayButtonUI();
 syncBackgroundService();
@@ -492,6 +678,21 @@ updatePlayButtonUI();
 renderTimer();
 syncBackgroundService();
 }
+window.__onNativeTimerAction = function (action) {
+if (action === 'toggle') {
+if (isRunning) pauseTimer();
+else startTimer();
+} else if (action === 'stop') {
+pauseTimer();
+for (var i = 0; i < SOUND_KEYS.length; i++) {
+var k = SOUND_KEYS[i];
+if (soundDefs[k].active) setSoundActive(k, false, true);
+}
+updateMixSummary();
+saveMixState();
+syncBackgroundService();
+}
+};
 startPauseBtn.addEventListener('click', function () {
 hapticTap();
 if (isRunning) pauseTimer();
@@ -501,26 +702,42 @@ resetBtn.addEventListener('click', function () {
 hapticTap();
 resetTimer();
 });
-var modePills = document.querySelectorAll('.mode-pill');
+extendBtn.addEventListener('click', function () {
+hapticTap();
+remainingMs += 300000;
+totalSeconds += 300;
+if (isRunning) endTimestamp += 300000;
+renderTimer();
+});
+skipBtn.addEventListener('click', function () {
+hapticTap();
+finishPhase(false);
+});
+autoAdvanceBtn.addEventListener('click', function () {
+hapticTap();
+persisted.autoAdvance = !persisted.autoAdvance;
+saveState(persisted);
+if (persisted.autoAdvance) autoAdvanceBtn.classList.add('active');
+else autoAdvanceBtn.classList.remove('active');
+autoAdvanceBtn.setAttribute('aria-pressed', persisted.autoAdvance ? 'true' : 'false');
+});
+breathToggleBtn.addEventListener('click', function () {
+hapticTap();
+if (breathActive) stopBreathing();
+else startBreathing();
+});
+breathModeBtn.addEventListener('click', function () {
+hapticTap();
+breathKind = breathKind === 'box' ? '478' : 'box';
+breathModeBtn.textContent = breathKind === 'box' ? 'Box 4-4-4-4' : '4-7-8 Calm';
+if (breathActive) startBreathing();
+});
 for (var t = 0; t < modePills.length; t++) {
 modePills[t].addEventListener('click', function () {
 hapticTap();
-for (var k = 0; k < modePills.length; k++) {
-modePills[k].classList.remove('active');
-modePills[k].setAttribute('aria-selected', 'false');
-}
-this.classList.add('active');
-this.setAttribute('aria-selected', 'true');
-timerMode = this.getAttribute('data-mode');
-if (timerMode === 'custom') {
-customRow.classList.remove('hidden');
-var val = parseInt(customInput.value, 10) || 45;
-totalSeconds = Math.max(1, Math.min(180, val)) * 60;
-} else {
-customRow.classList.add('hidden');
-totalSeconds = parseInt(this.getAttribute('data-minutes'), 10) * 60;
-}
-resetTimer();
+var mode = this.getAttribute('data-mode');
+var mins = parseInt(this.getAttribute('data-minutes'), 10);
+selectMode(mode, mode === 'custom' ? null : mins);
 });
 }
 applyCustomBtn.addEventListener('click', function () {
@@ -540,10 +757,9 @@ var quickVolOn = document.getElementById('quick-vol-on');
 var quickVolOff = document.getElementById('quick-vol-off');
 function updateMixSummary() {
 var activeNames = [];
-var keys = ['brown', 'pink', 'rain', 'drone'];
-for (var i = 0; i < keys.length; i++) {
-if (soundDefs[keys[i]].active) {
-activeNames.push(soundDefs[keys[i]].label);
+for (var i = 0; i < SOUND_KEYS.length; i++) {
+if (soundDefs[SOUND_KEYS[i]].active) {
+activeNames.push(soundDefs[SOUND_KEYS[i]].label);
 }
 }
 if (activeNames.length === 0) {
@@ -551,6 +767,103 @@ activeMixSummaryEl.textContent = 'No sounds active — Tap to mix';
 } else {
 activeMixSummaryEl.textContent = activeNames.join(' + ');
 }
+}
+function saveMixState() {
+if (!persisted.mix) persisted.mix = { volumes: {}, active: [], binauralHz: 40 };
+var act = [];
+for (var i = 0; i < SOUND_KEYS.length; i++) {
+var k = SOUND_KEYS[i];
+persisted.mix.volumes[k] = Math.round(soundDefs[k].volume * 100);
+if (soundDefs[k].active) act.push(k);
+}
+persisted.mix.active = act;
+saveState(persisted);
+}
+function setSoundActive(name, on, skipBgSync) {
+var ch = soundDefs[name];
+var card = document.querySelector('.sound-card[data-sound="' + name + '"]');
+var stateBadge = document.querySelector('[data-state="' + name + '"]');
+var btn = document.querySelector('.sound-card-btn[data-toggle="' + name + '"]');
+ch.active = !!on;
+if (btn) btn.setAttribute('aria-pressed', ch.active ? 'true' : 'false');
+if (ch.active) {
+if (card) card.classList.add('active');
+if (stateBadge) stateBadge.textContent = 'ON';
+try { startSoundChannel(name); } catch (e) {}
+} else {
+if (card) card.classList.remove('active');
+if (stateBadge) stateBadge.textContent = 'OFF';
+stopSoundChannel(name);
+}
+if (!skipBgSync) {
+updateMixSummary();
+syncBackgroundService();
+}
+}
+function setSoundVolumeUI(name, pct) {
+var ch = soundDefs[name];
+ch.volume = pct / 100;
+var slider = document.querySelector('.sound-slider[data-slider="' + name + '"]');
+var valEl = document.querySelector('[data-val="' + name + '"]');
+if (slider) slider.value = pct;
+if (valEl) valEl.textContent = pct + '%';
+if (ch.active && ch.gain && audioCtx) {
+var mult = name === 'binaural' ? 0.28 : 0.65;
+ch.gain.gain.setTargetAtTime(ch.volume * mult, audioCtx.currentTime, 0.05);
+}
+}
+var PRESETS = {
+deep: { brown: 60, rain: 30 },
+midnight: { drone: 45, rain: 35 },
+cafe: { pink: 50, brown: 25 }
+};
+var presetChips = document.querySelectorAll('.preset-chip');
+function applyPreset(pName) {
+var p = PRESETS[pName];
+if (!p) return;
+for (var i = 0; i < SOUND_KEYS.length; i++) {
+var k = SOUND_KEYS[i];
+if (p[k] !== undefined) {
+setSoundVolumeUI(k, p[k]);
+setSoundActive(k, true, true);
+} else {
+setSoundActive(k, false, true);
+}
+}
+for (var j = 0; j < presetChips.length; j++) {
+if (presetChips[j].getAttribute('data-preset') === pName) presetChips[j].classList.add('active');
+else presetChips[j].classList.remove('active');
+}
+updateMixSummary();
+saveMixState();
+syncBackgroundService();
+}
+for (var pc = 0; pc < presetChips.length; pc++) {
+presetChips[pc].addEventListener('click', function () {
+hapticTap();
+applyPreset(this.getAttribute('data-preset'));
+});
+}
+var hzPills = document.querySelectorAll('.hz-pill');
+function renderHzPills(hz) {
+for (var i = 0; i < hzPills.length; i++) {
+var match = parseInt(hzPills[i].getAttribute('data-hz'), 10) === hz;
+if (match) hzPills[i].classList.add('active');
+else hzPills[i].classList.remove('active');
+hzPills[i].setAttribute('aria-pressed', match ? 'true' : 'false');
+}
+}
+for (var hp = 0; hp < hzPills.length; hp++) {
+hzPills[hp].addEventListener('click', function () {
+hapticTap();
+var hz = parseInt(this.getAttribute('data-hz'), 10) || 40;
+persisted.mix.binauralHz = hz;
+renderHzPills(hz);
+saveMixState();
+if (soundDefs.binaural.rightOsc && audioCtx) {
+soundDefs.binaural.rightOsc.frequency.setTargetAtTime(200 + hz, audioCtx.currentTime, 0.05);
+}
+});
 }
 function syncMuteUI() {
 masterMuteBtn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
@@ -588,22 +901,9 @@ for (var s = 0; s < toggleBtns.length; s++) {
 toggleBtns[s].addEventListener('click', function () {
 hapticTap();
 var name = this.getAttribute('data-toggle');
-var ch = soundDefs[name];
-var card = document.querySelector('.sound-card[data-sound="' + name + '"]');
-var stateBadge = document.querySelector('[data-state="' + name + '"]');
-ch.active = !ch.active;
-this.setAttribute('aria-pressed', ch.active ? 'true' : 'false');
-if (ch.active) {
-if (card) card.classList.add('active');
-if (stateBadge) stateBadge.textContent = 'ON';
-startSoundChannel(name);
-} else {
-if (card) card.classList.remove('active');
-if (stateBadge) stateBadge.textContent = 'OFF';
-stopSoundChannel(name);
-}
-updateMixSummary();
-syncBackgroundService();
+setSoundActive(name, !soundDefs[name].active, false);
+for (var j = 0; j < presetChips.length; j++) presetChips[j].classList.remove('active');
+saveMixState();
 });
 }
 var sliders = document.querySelectorAll('.sound-slider');
@@ -611,13 +911,8 @@ for (var sl = 0; sl < sliders.length; sl++) {
 sliders[sl].addEventListener('input', function () {
 var name = this.getAttribute('data-slider');
 var pct = parseInt(this.value, 10);
-var ch = soundDefs[name];
-ch.volume = pct / 100;
-var valEl = document.querySelector('[data-val="' + name + '"]');
-if (valEl) valEl.textContent = pct + '%';
-if (ch.active && ch.gain && audioCtx) {
-ch.gain.gain.setTargetAtTime(ch.volume * 0.65, audioCtx.currentTime, 0.05);
-}
+setSoundVolumeUI(name, pct);
+saveMixState();
 });
 }
 var statSessionsEl = document.getElementById('stat-sessions');
@@ -629,6 +924,103 @@ var taskForm = document.getElementById('task-form');
 var taskInput = document.getElementById('task-input');
 var taskListEl = document.getElementById('task-list');
 var taskEmptyEl = document.getElementById('task-empty');
+var pinnedTaskBar = document.getElementById('pinned-task-bar');
+var pinnedTaskText = document.getElementById('pinned-task-text');
+var pinnedTaskDone = document.getElementById('pinned-task-done');
+var weekBarsEl = document.getElementById('week-bars');
+var weekTotalEl = document.getElementById('week-total');
+var themeDots = document.querySelectorAll('.theme-dot');
+function applyTheme(theme) {
+var t = theme || 'lime';
+if (t === 'lime') document.documentElement.removeAttribute('data-theme');
+else document.documentElement.setAttribute('data-theme', t);
+for (var i = 0; i < themeDots.length; i++) {
+var m = themeDots[i].getAttribute('data-theme') === t;
+if (m) themeDots[i].classList.add('active');
+else themeDots[i].classList.remove('active');
+themeDots[i].setAttribute('aria-pressed', m ? 'true' : 'false');
+}
+}
+for (var td = 0; td < themeDots.length; td++) {
+themeDots[td].addEventListener('click', function () {
+hapticTap();
+var chosen = this.getAttribute('data-theme') || 'lime';
+persisted.theme = chosen;
+saveState(persisted);
+applyTheme(chosen);
+});
+}
+function renderWeekChart() {
+if (!weekBarsEl || !weekTotalEl) return;
+var map = persisted.dailyMinutes || {};
+var letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+var days = [];
+var total = 0;
+var maxVal = 30;
+for (var d = 6; d >= 0; d--) {
+var dt = new Date(Date.now() - d * 86400000);
+var key = dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+var mins = map[key] || 0;
+total += mins;
+if (mins > maxVal) maxVal = mins;
+days.push({ label: letters[dt.getDay()], mins: mins, today: d === 0 });
+}
+weekTotalEl.textContent = total + 'm';
+weekBarsEl.innerHTML = '';
+for (var i = 0; i < days.length; i++) {
+var col = document.createElement('div');
+col.className = 'week-col';
+var val = document.createElement('span');
+val.className = 'week-val';
+val.textContent = days[i].mins > 0 ? (days[i].mins + '') : '';
+var wrap = document.createElement('div');
+wrap.className = 'week-bar-wrap';
+var bar = document.createElement('div');
+bar.className = 'week-bar' + (days[i].today ? ' today' : '');
+var pct = days[i].mins > 0 ? Math.max(10, Math.round((days[i].mins / maxVal) * 100)) : 6;
+bar.style.height = pct + '%';
+wrap.appendChild(bar);
+var day = document.createElement('span');
+day.className = 'week-day';
+day.textContent = days[i].label;
+col.appendChild(val);
+col.appendChild(wrap);
+col.appendChild(day);
+weekBarsEl.appendChild(col);
+}
+}
+function renderPinnedTask() {
+var tasks = persisted.tasks || [];
+var pinned = null;
+for (var i = 0; i < tasks.length; i++) {
+if (tasks[i].pinned && !tasks[i].done) {
+pinned = tasks[i];
+break;
+}
+}
+if (pinned && pinnedTaskBar && pinnedTaskText) {
+pinnedTaskText.textContent = pinned.text;
+pinnedTaskBar.classList.remove('hidden');
+} else if (pinnedTaskBar) {
+pinnedTaskBar.classList.add('hidden');
+}
+}
+if (pinnedTaskDone) {
+pinnedTaskDone.addEventListener('click', function () {
+var tasks = persisted.tasks || [];
+for (var i = 0; i < tasks.length; i++) {
+if (tasks[i].pinned && !tasks[i].done) {
+tasks[i].done = true;
+tasks[i].pinned = false;
+break;
+}
+}
+hapticTap();
+saveState(persisted);
+renderTasks();
+renderPinnedTask();
+});
+}
 function renderStats() {
 statSessionsEl.textContent = persisted.sessions || 0;
 var streakText = (persisted.streak || 0) + 'd';
@@ -655,12 +1047,30 @@ checkBtn.innerHTML = '<svg class="icon-xs" viewBox="0 0 24 24" fill="none" strok
 checkBtn.addEventListener('click', function () {
 var idx = parseInt(this.getAttribute('data-idx'), 10);
 persisted.tasks[idx].done = !persisted.tasks[idx].done;
+if (persisted.tasks[idx].done) persisted.tasks[idx].pinned = false;
 saveState(persisted);
 renderTasks();
+renderPinnedTask();
 });
 var span = document.createElement('span');
 span.className = 'task-text';
 span.textContent = task.text;
+var pinBtn = document.createElement('button');
+pinBtn.type = 'button';
+pinBtn.className = 'task-pin' + (task.pinned && !task.done ? ' active' : '');
+pinBtn.setAttribute('aria-label', 'Pin task to timer');
+pinBtn.setAttribute('data-idx', i);
+pinBtn.innerHTML = '<svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>';
+pinBtn.addEventListener('click', function () {
+hapticTap();
+var idx = parseInt(this.getAttribute('data-idx'), 10);
+var nextPin = !persisted.tasks[idx].pinned;
+for (var j = 0; j < persisted.tasks.length; j++) persisted.tasks[j].pinned = false;
+if (!persisted.tasks[idx].done) persisted.tasks[idx].pinned = nextPin;
+saveState(persisted);
+renderTasks();
+renderPinnedTask();
+});
 var delBtn = document.createElement('button');
 delBtn.type = 'button';
 delBtn.className = 'task-del';
@@ -672,9 +1082,11 @@ var idx = parseInt(this.getAttribute('data-idx'), 10);
 persisted.tasks.splice(idx, 1);
 saveState(persisted);
 renderTasks();
+renderPinnedTask();
 });
 li.appendChild(checkBtn);
 li.appendChild(span);
+li.appendChild(pinBtn);
 li.appendChild(delBtn);
 taskListEl.appendChild(li);
 }
@@ -737,13 +1149,43 @@ hapticTap();
 playCompletionChime(chosen);
 });
 }
+function restoreMixOnLoad() {
+var m = persisted.mix || {};
+var vols = m.volumes || {};
+for (var i = 0; i < SOUND_KEYS.length; i++) {
+var k = SOUND_KEYS[i];
+if (typeof vols[k] === 'number') setSoundVolumeUI(k, vols[k]);
+}
+renderHzPills(m.binauralHz || 40);
+var act = m.active || [];
+for (var j = 0; j < act.length; j++) {
+if (soundDefs[act[j]]) setSoundActive(act[j], true, true);
+}
+if (act.length > 0) {
+var unlock = function () {
+ensureAudio();
+document.removeEventListener('pointerdown', unlock);
+};
+document.addEventListener('pointerdown', unlock, { passive: true });
+}
+}
+applyTheme(persisted.theme || 'lime');
+if (persisted.autoAdvance && autoAdvanceBtn) {
+autoAdvanceBtn.classList.add('active');
+autoAdvanceBtn.setAttribute('aria-pressed', 'true');
+}
 renderStats();
+renderCycleDots();
+renderWeekChart();
 renderTasks();
+renderPinnedTask();
 renderTimer();
 updatePlayButtonUI();
+restoreMixOnLoad();
 updateMixSummary();
 syncKeepAwake();
 renderChimePills();
+syncBackgroundService();
 var bridge = window.AndroidUpdater;
 if (bridge) {
 var verPill = document.getElementById('app-version-pill');

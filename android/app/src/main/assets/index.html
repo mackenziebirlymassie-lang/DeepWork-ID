@@ -62,10 +62,29 @@
 </div>
 </div>
 <div class="hero-time" id="timer-display">25:00</div>
+<div class="breath-box hidden" id="breath-box">
+<div class="breath-orb" id="breath-orb"></div>
+<div class="breath-meta"><span class="breath-phase" id="breath-phase">Inhale · 4s</span><button type="button" class="breath-mode-btn" id="breath-mode-btn">Box 4-4-4-4</button></div>
+</div>
+<div class="pinned-bar hidden" id="pinned-task-bar">
+<button type="button" class="pinned-check" id="pinned-task-done" aria-label="Complete pinned task"><svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg></button>
+<span class="pinned-text" id="pinned-task-text"></span>
+</div>
 <div class="hero-progress-track">
 <div class="hero-progress-fill" id="hero-progress-fill"></div>
 </div>
 <div class="hero-sub" id="hero-sub-label">Tap Start to lock in</div>
+<div class="hero-footer">
+<div class="hero-cycle">
+<div class="cycle-dots" id="cycle-dots" aria-label="Pomodoro cycle"><span class="cycle-dot"></span><span class="cycle-dot"></span><span class="cycle-dot"></span><span class="cycle-dot"></span></div>
+<button type="button" class="hero-chip" id="auto-advance-btn" aria-pressed="false">Auto</button>
+</div>
+<div class="hero-tools">
+<button type="button" class="hero-chip hidden" id="breath-toggle-btn" aria-pressed="false">Breathe</button>
+<button type="button" class="hero-chip" id="extend-btn">+5m</button>
+<button type="button" class="hero-chip" id="skip-btn">Skip</button>
+</div>
+</div>
 </div>
 <div class="action-grid">
 <button type="button" class="action-tile tile-primary glass-btn glass-primary" id="start-pause-btn">
@@ -105,6 +124,11 @@
 <button type="button" class="mute-pill glass-btn" id="master-mute-btn" aria-pressed="false">
 <span id="master-mute-label">Mute All</span>
 </button>
+</div>
+<div class="preset-row" aria-label="Sound mix presets">
+<button type="button" class="preset-chip glass-btn" data-preset="deep">Deep Code</button>
+<button type="button" class="preset-chip glass-btn" data-preset="midnight">Midnight</button>
+<button type="button" class="preset-chip glass-btn" data-preset="cafe">Café</button>
 </div>
 <div class="sound-stack">
 <div class="sound-card" data-sound="brown">
@@ -167,6 +191,25 @@
 <span class="sound-pct" data-val="drone">35%</span>
 </div>
 </div>
+<div class="sound-card" data-sound="binaural">
+<div class="sound-card-top">
+<button type="button" class="sound-card-btn" data-toggle="binaural" aria-pressed="false">
+<span class="sound-badge badge-mint">
+<svg class="icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+</span>
+<span class="sound-meta"><span class="sound-title">Binaural Beats</span><span class="sound-desc">Headphone stereo focus</span></span>
+<span class="sound-state" data-state="binaural">OFF</span>
+</button>
+</div>
+<div class="hz-pills" role="group" aria-label="Binaural frequency">
+<button type="button" class="hz-pill active" data-hz="40" aria-pressed="true">40 Hz Gamma</button>
+<button type="button" class="hz-pill" data-hz="10" aria-pressed="false">10 Hz Alpha</button>
+</div>
+<div class="sound-slider-row">
+<input type="range" class="sound-slider" data-slider="binaural" min="0" max="100" value="30" aria-label="Binaural Beats volume">
+<span class="sound-pct" data-val="binaural">30%</span>
+</div>
+</div>
 </div>
 <div class="chime-card glass-surface">
 <div class="chime-head"><span class="chime-title">Completion Chime</span><span class="chime-hint">Tap to preview</span></div>
@@ -186,6 +229,19 @@
 <span class="donut-value" id="donut-value">0/0</span>
 <span class="donut-badge" id="donut-streak-badge">0d streak</span>
 </div>
+</div>
+</div>
+<div class="week-card glass-surface">
+<div class="week-head"><span class="week-title">7-Day Focus</span><span class="week-total" id="week-total">0m</span></div>
+<div class="week-bars" id="week-bars"></div>
+</div>
+<div class="theme-card glass-surface">
+<span class="theme-label">Theme</span>
+<div class="theme-dots" role="radiogroup" aria-label="Accent theme">
+<button type="button" class="theme-dot active" data-theme="lime" aria-label="Acid Lime" aria-pressed="true"></button>
+<button type="button" class="theme-dot" data-theme="violet" aria-label="Electric Violet" aria-pressed="false"></button>
+<button type="button" class="theme-dot" data-theme="coral" aria-label="Hot Coral" aria-pressed="false"></button>
+<button type="button" class="theme-dot" data-theme="mono" aria-label="Stealth Mono" aria-pressed="false"></button>
 </div>
 </div>
 <form class="task-form" id="task-form">
